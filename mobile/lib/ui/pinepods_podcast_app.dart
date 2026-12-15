@@ -341,7 +341,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         showSemanticsDebugger: false,
-        title: 'Pinepods Podcast Client', // i18n-ignore
+        title: 'Attention Monger', // i18n-ignore
         navigatorObservers: [NavigationRouteObserver()],
         localizationsDelegates: const <LocalizationsDelegate<Object>>[
           AppLocalizations.delegate,
@@ -358,7 +358,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
           // Wrap with AccessibilityTools(child: ...) to enable the accessibility checker.
           return child!;
         },
-        home: const AuthWrapper(child: PinepodsHomePage(title: 'PinePods Podcast Player')), // i18n-ignore
+        home: const AuthWrapper(child: PinepodsHomePage(title: 'Attention Monger')), // i18n-ignore
       ),
     );
   }

@@ -42,7 +42,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.gooseberrydevelopment.pinepods"
+        applicationId "com.github.timgrote.attentionmonger"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
