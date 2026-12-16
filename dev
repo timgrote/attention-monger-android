@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+
+# Load this machine's optional toolchain even from a non-interactive shell.
+if [[ -f .mise.local.toml && -z ${ATTENTION_MONGER_ENV:-} ]]; then
+  exec env ATTENTION_MONGER_ENV=1 mise exec -- ./dev "$@"
+fi
+
+cd mobile
+build() {
+  flutter pub get
+  flutter build apk --debug --target-platform android-arm64
+}
+
+command=${1:-help}
+if (( $# )); then shift; fi
+usage() {
+  echo 'Usage: ./dev build | install [serial] | run [-d serial] | test [test path]'
+}
+
+case "$command" in
+  build)
+    if (( $# )); then usage >&2; exit 2; fi
+    build
+    ;;
+  install)
+    if (( $# > 1 )); then usage >&2; exit 2; fi
+    device=()
+    if [[ -n ${1:-} ]]; then device=(-s "$1"); fi
+    adb "${device[@]}" get-state >/dev/null
+    build
+    adb "${device[@]}" install -r build/app/outputs/flutter-apk/app-debug.apk
+    ;;
+  run) exec flutter run --debug "$@" ;;
+  test) exec flutter test "$@" ;;
+  help|--help|-h) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

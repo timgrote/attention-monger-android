@@ -1,10 +1,10 @@
 # Aside Android preview
 
-This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. The Android application ID is `com.github.timgrote.attentionmonger`. For an ARM64 debug APK, run the **Aside Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
+This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. Release builds use `com.github.timgrote.attentionmonger`. Debug builds install separately as **Aside** (`com.github.timgrote.attentionmonger.dev`). For an ARM64 debug APK, run the **Aside Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
 
-## Planned episode discussion
+## Episode discussion
 
-Put **Record a thought** beside the player controls. Capture the current episode and original playback timestamp when recording starts. Let the listener review the transcript and send it with the recording to the episode thread. A second listener can jump to the same moment, play the voice note, read its transcript, and reply from the Android app or web app. Each listener keeps their own playback position. An edited episode uses its timeline map to translate between player time and original episode time.
+Open a clean episode’s note count to browse conversations before playing. Use the transcript to jump to a passage, share a highlight, or write a note. Record audio to post a voice note with automatic transcription. See the [mobile guide](mobile/ASIDE_MOBILE.md) for playback, permissions and testing.
 
 ## Planned agent access
 
@@ -12,8 +12,37 @@ Use the same account and thread permissions as the web app. Start with a read-on
 
 ## Preview status
 
-The first ARM64 debug APK predates the Aside rebrand. The APK archive, its app label, and its package ID were verified. Phone installation, server sign-in, playback, and Android Auto still need device testing. Use the Actions artifact to reproduce the preview from this fork.
+The Android preview has been installed on a Pixel 10 Pro. The emulator verified episode playback, transcript navigation, recording controls and Android media browsing. Physical car displays and iOS still need testing. The manual iOS simulator workflow builds an unsigned simulator app.
 
-- [Successful preview run](https://github.com/timgrote/attention-monger-android/actions/runs/49482323277)
-- First device pass: sign in, browse subscriptions, play or seek an episode, and check lock-screen controls.
-- Next app change: use the episode thread API from the companion web project to add timestamped voice notes and replies.
+## Local Android development
+
+Use Flutter 3.47.9, JDK 17 and the Android SDK with platform 37, platform-tools,
+and command-line tools. Make sure `flutter`, `java`, and `adb` are on PATH and
+`ANDROID_HOME` points to the SDK. Run `flutter doctor -v` to check the toolchain.
+An optional, ignored `.mise.local.toml` can supply these settings for this checkout.
+Flutter generates `mobile/android/local.properties` with local SDK paths.
+
+Run these commands from the repository root.
+
+- `./dev build` runs the preview workflow's ARM64 debug build. The APK is at
+  `mobile/build/app/outputs/flutter-apk/app-debug.apk`.
+- `./dev install` builds and installs on a connected ARM64 phone. Enable USB
+  debugging and authorize the computer first. Use `adb devices -l` to list phones
+  and `./dev install SERIAL` to select one.
+- `./dev run -d SERIAL` starts a debug session. Press `r` for hot reload or
+  `R` for hot restart. Omit `-d SERIAL` to let Flutter select the device.
+- `./dev test` runs the Flutter suite. To run one file, use a path relative to
+  `mobile`, for example `./dev test test/rewind_test.dart`.
+
+### Debug signing across machines
+
+Restore the team's debug keystore from the password manager as
+`~/.android/attention-monger/debug.keystore` before the first build on a new
+machine. Restrict access to your account (`chmod 600`). The file uses Android's
+standard debug signing settings. Never use it for release builds or commit it.
+
+Without this file, Gradle uses the machine's default debug key. GitHub previews
+can therefore have a different signature. Android requires matching signatures
+to update the same package in place. Restore the original key before rebuilding
+to preserve app data. The original preview used the release package ID and can
+remain installed alongside the debug build.
