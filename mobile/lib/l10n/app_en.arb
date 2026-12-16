@@ -906,7 +906,7 @@
       }
     }
   },
-  "server_unreachable_offline_body": "Your PinePods server is unreachable. You can still browse and play episodes downloaded to this device.",
+  "server_unreachable_offline_body": "Aside can’t reach your server. You can still browse and play episodes downloaded to this device.",
   "on_this_device_count": "On this device ({count})",
   "@on_this_device_count": {
     "placeholders": {
@@ -933,7 +933,7 @@
   "completed": "Completed",
   "smart_playlists": "Smart Playlists",
   "recent_episodes": "Recent Episodes",
-  "welcome_to_pinepods": "Welcome to PinePods",
+  "welcome_to_pinepods": "Welcome to Aside",
   "home_empty_body": "Search for podcasts to follow and they'll show up here.",
   "no_completed_episodes_match_query": "No completed episodes match \"{query}\"",
   "@no_completed_episodes_match_query": {
@@ -990,7 +990,7 @@
     }
   },
   "not_connected_please_login": "Not connected to PinePods server. Please login first.",
-  "unable_to_connect_server": "Unable to connect to the PinePods server",
+  "unable_to_connect_server": "Aside couldn’t connect to your server",
   "refresh": "Refresh",
   "favorites": "Favorites",
   "clear_filters": "Clear filters",
@@ -1318,7 +1318,7 @@
   "mfa_verification_failed": "MFA verification failed",
   "enter_mfa_code": "Please enter your MFA code",
   "login_failed": "Login failed",
-  "connect_to_get_started": "Connect to your PinePods server to get started",
+  "connect_to_get_started": "Sign in with the same account you use on the web.",
   "server_url": "Server URL",
   "enter_server_url": "Please enter a server URL",
   "url_must_start_with_http": "URL must start with http:// or https://",
@@ -1333,7 +1333,7 @@
   "advanced_certificates": "Advanced: Certificates",
   "advanced_certificates_description": "Custom server CA / client certificate (mTLS)",
   "verify_mfa_code": "Verify MFA Code",
-  "connect_to_pinepods": "Connect to PinePods",
+  "connect_to_pinepods": "Sign in",
   "or_continue_with": "Or continue with",
   "no_server_learn_more": "Don't have a PinePods server? Visit pinepods.online to learn more.",
   "failed_to_load_stats": "Failed to load stats: {error}",
@@ -2157,7 +2157,7 @@
     }
   },
   "tls_not_trusted": "The server's TLS certificate isn't trusted. If it uses a private or self-signed certificate, import its CA under Advanced → Certificates. If the server requires a client certificate (mTLS), import that too.",
-  "not_a_pinepods_server": "Reachable, but this does not look like a PinePods server.",
+  "not_a_pinepods_server": "This server doesn’t appear to support Aside.",
   "server_too_slow": "The server took too long to respond. Check the address and your connection.",
   "invalid_server_address": "That doesn't look like a valid server address.",
   "authentication_failed_plain": "Authentication failed",
@@ -2184,7 +2184,7 @@
     }
   },
   "error_unknown": "An unknown error occurred",
-  "error_cannot_connect_long": "Unable to connect to the PinePods server. Please check your internet connection and server settings.",
+  "error_cannot_connect_long": "Aside couldn’t connect to your server. Please check your internet connection and server settings.",
   "error_auth_long": "Authentication failed. Please check your login credentials.",
   "error_server_long": "The PinePods server is experiencing issues. Please try again later.",
   "error_title": "Error",

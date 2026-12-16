@@ -514,7 +514,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Sign in with your PinePods account',
+                          L.of(context)!.connect_to_get_started,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
@@ -529,7 +529,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                           controller: _serverController,
                           decoration: InputDecoration(
                             labelText: L.of(context)!.server_url,
-                            hintText: 'https://your-pinepods-server.com',
+                            hintText: 'https://your-server.example',
                             prefixIcon: const Icon(PhosphorIconsRegular.hardDrives),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -702,7 +702,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                             ),
                           )
                               : Text(
-                            _showMfaField ? L.of(context)!.verify_mfa_code : 'Sign in',
+                            _showMfaField ? L.of(context)!.verify_mfa_code : L.of(context)!.connect_to_pinepods,
                             style: const TextStyle(fontSize: 16),
                           ),
                         ),
@@ -776,16 +776,6 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                           ),
                           const SizedBox(height: 16),
                         ],
-
-
-                        // Additional Info
-                        Text(
-                          'Use the same account you use on the web.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
                       ],
                     ),
                   ),

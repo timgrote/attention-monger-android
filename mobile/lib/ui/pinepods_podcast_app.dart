@@ -1131,40 +1131,6 @@ class TitleWidget extends StatelessWidget {
         final username = settings.pinepodsUsername;
         final email = settings.pinepodsUseGravatar ? settings.pinepodsEmail : null;
 
-        if (username == null || username.isEmpty) {
-          // Fallback to PinePods logo if no user is logged in - make it clickable
-          return GestureDetector(
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const PinepodsUserStats()));
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 2.0),
-              child: Row(
-                children: <Widget>[
-                  const Text(
-                    'Pine', // i18n-ignore
-                    style: TextStyle(
-                      color: Color(0xFF539e8a),
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'MontserratRegular',
-                      fontSize: 18,
-                    ),
-                  ),
-                  Text(
-                    'Pods', // i18n-ignore
-                    style: TextStyle(
-                      color: Theme.of(context).brightness == Brightness.light ? Colors.black : Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'MontserratRegular',
-                      fontSize: 18,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
         return GestureDetector(
           onTap: () {
             Navigator.push(context, MaterialPageRoute(builder: (context) => const PinepodsUserStats()));
@@ -1197,16 +1163,25 @@ class TitleWidget extends StatelessWidget {
                       : Image.asset('assets/images/pinepods-logo.png', width: 36, height: 36, fit: BoxFit.cover),
                 ),
                 const SizedBox(width: 12),
-                // Username
                 Flexible(
-                  child: Text(
-                    username,
-                    style: TextStyle(
-                      color: Theme.of(context).brightness == Brightness.light ? Colors.black : Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Aside', // i18n-ignore
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, height: 1.1),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (username != null && username.isNotEmpty)
+                        Text(
+                          username,
+                          style: Theme.of(context).textTheme.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
                   ),
                 ),
               ],
