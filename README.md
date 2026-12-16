@@ -1,3 +1,7 @@
+# Aside for Android
+
+[Aside](ASIDE.md) is a podcast player built on PinePods. See the [Android preview guide](ASIDE.md) for setup and development. The upstream PinePods documentation follows.
+
 <p align="center">
   <img width="240" src="./images/logo1024square.png" alt="PinePods logo">
 </p>

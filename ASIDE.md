@@ -1,6 +1,6 @@
-# Attention Monger Android preview
+# Aside Android preview
 
-This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. The Android application ID is `com.github.timgrote.attentionmonger`. For an ARM64 debug APK, run the **Attention Monger Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
+This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. The Android application ID is `com.github.timgrote.attentionmonger`. For an ARM64 debug APK, run the **Aside Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
 
 ## Planned episode discussion
 
@@ -12,7 +12,7 @@ Use the same account and thread permissions as the web app. Start with a read-on
 
 ## Preview status
 
-GitHub Actions built the first ARM64 debug APK successfully. The APK archive, its app label, and its package ID were verified. Phone installation, server sign-in, playback, and Android Auto still need device testing. Use the Actions artifact to reproduce the preview from this fork.
+The first ARM64 debug APK predates the Aside rebrand. The APK archive, its app label, and its package ID were verified. Phone installation, server sign-in, playback, and Android Auto still need device testing. Use the Actions artifact to reproduce the preview from this fork.
 
 - [Successful preview run](https://github.com/timgrote/attention-monger-android/actions/runs/49482323277)
 - First device pass: sign in, browse subscriptions, play or seek an episode, and check lock-screen controls.

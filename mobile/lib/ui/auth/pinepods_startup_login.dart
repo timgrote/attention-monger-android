@@ -504,7 +504,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Attention Monger', // i18n-ignore
+                          'Aside', // i18n-ignore
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),

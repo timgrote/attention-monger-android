@@ -1,4 +1,4 @@
-name: Attention Monger Android preview
+name: Aside Android preview
 
 on:
   workflow_dispatch:
@@ -29,6 +29,6 @@ jobs:
           flutter build apk --debug --target-platform android-arm64
       - uses: actions/upload-artifact@v7
         with:
-          name: attention-monger-android-arm64
+          name: aside-android-arm64
           path: mobile/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
