@@ -47,6 +47,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- The invitation opens the player, without carrying a login credential. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="attention-monger.tail81e675.ts.net" android:path="/join" />
+            </intent-filter>
+
             <!-- Handle podcast subscribe web links -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

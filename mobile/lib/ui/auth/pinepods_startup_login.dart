@@ -557,7 +557,9 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                                         child: const Icon(PhosphorIconsRegular.userCircle, size: 20),
                                       ),
                                     Flexible(child: Text(
-                                      provider.displayText,
+                                      provider.displayText == 'Continue with Clean Room'
+                                          ? 'Sign in with email'
+                                          : provider.displayText,
                                       style: const TextStyle(fontSize: 16),
                                     )),
                                   ],
@@ -577,7 +579,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                             }),
                             child: Text(_showPasswordLogin
                                 ? 'Hide password sign-in'
-                                : 'Use an existing username and password'),
+                                : 'Admin or existing password sign-in'),
                           ),
                         if (_oidcProviders.isEmpty || _showMfaField || _showPasswordLogin ||
                             _serverController.text.trim() != defaultServer) ...[

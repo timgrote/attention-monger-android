@@ -51,4 +51,6 @@ remain installed alongside the debug build.
 
 Open the people icon in Clean library. Share your listener tag with a club owner, accept an invitation or create a club and invite another existing listener. Members can read the full club history. In the episode reader, choose Just me, Everyone on this server or an accepted club when composing. Replies keep the thread audience. Server invitations are managed in the web player.
 
-The startup page offers the configured OpenID Connect provider when available. Complete email verification in the browser session that opened from the app. Existing password login remains available when no provider is configured.
+For Clean Room, choose **Sign in with email** on the startup page. Administrators use **Admin or existing password sign-in**. Complete email verification in the browser session that opened from the app. The invitation opens /join on the player host. Only the release package is associated with this path through the host’s Digital Asset Links file.
+
+For ARM64 updates, reuse the private release keystore configured in the ignored mobile/android/key.properties. From mobile run `flutter build apk --release --target-platform android-arm64 --build-number=N` with N greater than the previous release (initially 20261216). Verify the signer with apksigner before replacing the hosted APK. Keep a secure backup of both the keystore and its credentials outside the repository.
