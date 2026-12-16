@@ -1,3 +1,4 @@
+import 'clubs.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'package:flutter/material.dart';
 import '../entities/pinepods_episode.dart';
@@ -46,6 +47,18 @@ class _LibraryState extends State<CleanLibrary> {
     appBar: AppBar(
       title: const Text('Clean library'),
       actions: [
+        IconButton(
+          icon: const Icon(Icons.groups_outlined),
+          tooltip: 'Podcast clubs',
+          onPressed: () async {
+            final api = AsideApi(widget.api.server!, widget.api.apiKey, 0);
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => PodcastClubs(api: api)),
+            );
+            if (context.mounted) context.read<NoteCounts?>()?.refresh();
+          },
+        ),
         IconButton(
           onPressed: refresh,
           icon: const Icon(Icons.refresh),

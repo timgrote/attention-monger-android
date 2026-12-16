@@ -9,7 +9,6 @@ import 'package:pinepods_mobile/services/pinepods/oidc_service.dart';
 import 'package:pinepods_mobile/services/auth_notifier.dart';
 import 'package:pinepods_mobile/ui/widgets/certificate_import_section.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
 import 'dart:async';
 import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
@@ -19,9 +18,9 @@ class PinepodsStartupLogin extends StatefulWidget {
   final VoidCallback? onLoginSuccess;
 
   const PinepodsStartupLogin({
-    Key? key,
+    super.key,
     this.onLoginSuccess,
-  }) : super(key: key);
+  });
 
   @override
   State<PinepodsStartupLogin> createState() => _PinepodsStartupLoginState();
@@ -40,7 +39,6 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
   String _errorMessage = '';
   String? _tempServerUrl;
   String? _tempUsername;
-  int? _tempUserId;
   String? _tempMfaSessionToken;
   List<OidcProvider> _oidcProviders = [];
   bool _hasCheckedOidc = false;
@@ -183,6 +181,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
         pkce: pkce,
       );
 
+      if (!mounted) return;
       if (authUrl == null) {
         setState(() {
           _errorMessage = L.of(context)!.failed_to_prepare_oidc;
@@ -200,10 +199,9 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
       );
 
       final callback = OidcService.parseCallback(result);
-      OidcService.clearPendingState();
-      // Servers before 0.9.1 don't send the state back; this auth session only ever returns its
-      // own redirect, so only a state that is present and different is refused.
-      if (callback.state != null && callback.state != state) {
+      final matches = OidcService.takePendingState(callback.state);
+      if (!mounted) return;
+      if (!matches || callback.state != state) {
         setState(() {
           _errorMessage = L.of(context)!.auth_state_mismatch;
           _isLoading = false;
@@ -221,6 +219,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
       }
 
     } on PlatformException catch (e) {
+      if (!mounted) return;
       // User dismissed the auth session - not an error worth surfacing.
       if (e.code == 'CANCELED') {
         setState(() {
@@ -232,11 +231,14 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
           _isLoading = false;
         });
       }
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = L.of(context)!.oidc_login_error(e.toString());
+        _errorMessage = L.of(context)!.failed_to_prepare_oidc;
         _isLoading = false;
       });
+    } finally {
+      OidcService.clearPendingState();
     }
   }
 
@@ -267,6 +269,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
         throw Exception('Failed to get user details');
       }
 
+      if (!mounted) return;
       // Store credentials
       final settingsBloc = Provider.of<SettingsBloc>(context, listen: false);
       settingsBloc.setPinepodsServer(serverUrl);
@@ -329,6 +332,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
         );
         
         if (result.isSuccess) {
+          if (!mounted) return;
           // Save the connection details including user ID
           final settingsBloc = Provider.of<SettingsBloc>(context, listen: false);
           settingsBloc.setPinepodsServer(result.serverUrl!);
@@ -365,6 +369,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
         );
 
         if (result.isSuccess) {
+          if (!mounted) return;
           // Save the connection details including user ID
           final settingsBloc = Provider.of<SettingsBloc>(context, listen: false);
           settingsBloc.setPinepodsServer(result.serverUrl!);
@@ -387,7 +392,6 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
           setState(() {
             _tempServerUrl = result.serverUrl;
             _tempUsername = result.username;
-            _tempUserId = result.userId;
             _tempMfaSessionToken = result.mfaSessionToken;
             _showMfaField = true;
             _isLoading = false;
@@ -413,7 +417,6 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
       _showMfaField = false;
       _tempServerUrl = null;
       _tempUsername = null;
-      _tempUserId = null;
       _tempMfaSessionToken = null;
       _mfaController.clear();
       _errorMessage = '';
@@ -445,7 +448,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
             image: AssetImage(_selectedBackground),
             fit: BoxFit.cover,
             colorFilter: ColorFilter.mode(
-              Colors.black.withOpacity(0.6),
+              Colors.black.withValues(alpha: 0.6),
               BlendMode.darken,
             ),
           ),
@@ -476,7 +479,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.1),
+                                  color: Colors.black.withValues(alpha: 0.1),
                                   blurRadius: 8,
                                   offset: const Offset(0, 4),
                                 ),
@@ -522,6 +525,51 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         ),
                         const SizedBox(height: 32),
 
+                        if (_oidcProviders.isNotEmpty && !_showMfaField) ...[
+                          if (_errorMessage.isNotEmpty && _serverController.text.trim() == defaultServer)
+                            Text(_errorMessage, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                          const Text('Use your invited email or passkey. For a code, choose Other ways to sign in.'),
+                          const SizedBox(height: 12),
+                          // OIDC Provider Buttons
+                          ..._oidcProviders.map((provider) => Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton(
+                                onPressed: _isLoading ? null : () => _handleOidcLogin(provider),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _parseColor(provider.buttonColorHex),
+                                  foregroundColor: _parseColor(provider.buttonTextColorHex),
+                                  padding: const EdgeInsets.all(16),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    if (provider.iconSvg != null && provider.iconSvg!.isNotEmpty)
+                                      Container(
+                                        width: 20,
+                                        height: 20,
+                                        margin: const EdgeInsets.only(right: 8),
+                                        child: const Icon(PhosphorIconsRegular.userCircle, size: 20),
+                                      ),
+                                    Flexible(child: Text(
+                                      provider.displayText,
+                                      style: const TextStyle(fontSize: 16),
+                                    )),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )),
+
+                          const SizedBox(height: 16),
+                        ],
+
+                        if (_oidcProviders.isEmpty || _showMfaField ||
+                            _serverController.text.trim() != defaultServer) ...[
                         ExpansionTile(
                           tilePadding: EdgeInsets.zero,
                           title: const Text('Server settings'),
@@ -709,64 +757,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
 
                         const SizedBox(height: 16),
 
-                        // OIDC Providers Section
-                        if (_oidcProviders.isNotEmpty && !_showMfaField) ...[
-                          // Divider
-                          Row(
-                            children: [
-                              const Expanded(child: Divider()),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                child: Text(
-                                  L.of(context)!.or_continue_with,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
-                                  ),
-                                ),
-                              ),
-                              const Expanded(child: Divider()),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          
-                          // OIDC Provider Buttons
-                          ..._oidcProviders.map((provider) => Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : () => _handleOidcLogin(provider),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: _parseColor(provider.buttonColorHex),
-                                  foregroundColor: _parseColor(provider.buttonTextColorHex),
-                                  padding: const EdgeInsets.all(16),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    if (provider.iconSvg != null && provider.iconSvg!.isNotEmpty)
-                                      Container(
-                                        width: 20,
-                                        height: 20,
-                                        margin: const EdgeInsets.only(right: 8),
-                                        child: const Icon(PhosphorIconsRegular.userCircle, size: 20),
-                                      ),
-                                    Text(
-                                      provider.displayText,
-                                      style: const TextStyle(fontSize: 16),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          )),
-                          
-                          const SizedBox(height: 16),
                         ],
-                        
                         // Loading indicator for OIDC discovery
                         if (_isLoadingOidc) ...[
                           const SizedBox(

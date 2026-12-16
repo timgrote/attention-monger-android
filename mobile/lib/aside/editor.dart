@@ -16,7 +16,8 @@ class _EditorState extends State<_Editor> {
   final id = ids.v4();
   _Session get session => widget.session;
   late final Json prefs = session.profile!;
-  late bool shared = prefs['visibility'] == 'public';
+  late String audience = prefs['visibility'] == 'public' ? 'public' : 'private';
+  bool get inClub => audience != 'private' && audience != 'public';
   late bool automatic = prefs['automatic'] == true;
   File? file;
   bool recording = false, paused = false, busy = false;
@@ -175,7 +176,8 @@ class _EditorState extends State<_Editor> {
         if (widget.root != null)
           'root': widget.root!['root']
         else
-          'visibility': shared ? 'public' : 'private',
+          'visibility': inClub ? 'club' : audience,
+        if (widget.root == null && inClub) 'club': audience,
       },
     );
     if (mounted) Navigator.pop(context, true);
@@ -185,10 +187,7 @@ class _EditorState extends State<_Editor> {
     final saved = await session.api.request(
       'settings',
       method: 'PUT',
-      body: {
-        'visibility': shared ? 'public' : 'private',
-        'automatic': automatic,
-      },
+      body: {'visibility': audience, 'automatic': automatic},
     );
     prefs.addAll(saved);
     if (mounted) notify(context, 'Note defaults saved');
@@ -229,27 +228,36 @@ class _EditorState extends State<_Editor> {
               if (root != null)
                 Text(
                   root['visibility'] == 'public'
-                      ? 'Public reply · Everyone on this server'
-                      : 'Shared with this thread',
+                      ? 'Reply · Everyone on this server'
+                      : root['club_name'] ?? 'Shared with this thread',
                 )
               else if (!recording)
-                SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(
-                      value: true,
-                      label: Text('Public'),
-                      icon: Icon(Icons.people_outline),
+                DropdownButton<String>(
+                  isExpanded: true,
+                  value: audience,
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'private',
+                      child: Text('Just me'),
                     ),
-                    ButtonSegment(
-                      value: false,
-                      label: Text('Private'),
-                      icon: Icon(Icons.lock_outline),
+                    const DropdownMenuItem(
+                      value: 'public',
+                      child: Text('Everyone on this server'),
                     ),
+                    for (final club in prefs['clubs'] ?? [])
+                      if (club['accepted'] == 1)
+                        DropdownMenuItem(
+                          value: club['id'] as String,
+                          child: Text('Club · ${club['name']}'),
+                        ),
                   ],
-                  selected: {shared},
-                  onSelectionChanged: busy
+                  onChanged: busy
                       ? null
-                      : (s) => setState(() => shared = s.first),
+                      : (value) => setState(() => audience = value!),
+                ),
+              if (root == null && inClub)
+                const Text(
+                  'Current and future club members can read and reply.',
                 ),
               const SizedBox(height: 12),
               if (recording) ...[
@@ -288,7 +296,7 @@ class _EditorState extends State<_Editor> {
                   onChanged: (_) => setState(() {}),
                   record: () => run(start),
                 ),
-                if (root == null)
+                if (root == null && !inClub)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Note defaults'),
@@ -314,7 +322,9 @@ class _EditorState extends State<_Editor> {
                   child: Text(
                     root != null
                         ? 'Post reply'
-                        : shared
+                        : inClub
+                        ? 'Post to club'
+                        : audience == 'public'
                         ? 'Post to everyone'
                         : 'Save privately',
                   ),

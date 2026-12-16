@@ -46,3 +46,9 @@ can therefore have a different signature. Android requires matching signatures
 to update the same package in place. Restore the original key before rebuilding
 to preserve app data. The original preview used the release package ID and can
 remain installed alongside the debug build.
+
+## Podcast clubs preview
+
+Open the people icon in Clean library. Share your listener tag with a club owner, accept an invitation or create a club and invite another existing listener. Members can read the full club history. In the episode reader, choose Just me, Everyone on this server or an accepted club when composing. Replies keep the thread audience. Server invitations are managed in the web player.
+
+The startup page offers the configured OpenID Connect provider when available. Complete email verification in the browser session that opened from the app. Existing password login remains available when no provider is configured.

@@ -485,7 +485,9 @@ class _ReaderState extends State<_Reader> {
               children: [
                 Expanded(
                   child: Text(
-                    n['name'],
+                    n['club_name'] == null
+                        ? n['name']
+                        : "${n['name']} · ${n['club_name']}",
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                 ),
