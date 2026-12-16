@@ -190,10 +190,11 @@ class PinepodsLibrarySessionCallback(
             MediaBrowserHelper.ROOT_ID -> listOf(
                 browsableFolder(MediaBrowserHelper.CURRENT_ID, "Current", "Currently listening"),
                 browsableFolder(MediaBrowserHelper.QUEUE_ID, "Queue", "Queued episodes"),
-                browsableFolder(MediaBrowserHelper.DOWNLOADS_ID, "Downloads", "Downloaded episodes"),
+                browsableFolder(MediaBrowserHelper.CLEAN_ID, "Clean library", "Shared episodes"),
                 browsableFolder(MediaBrowserHelper.MORE_ID, "More", "More options")
             )
             MediaBrowserHelper.MORE_ID -> listOf(
+                browsableFolder(MediaBrowserHelper.DOWNLOADS_ID, "Downloads", "Downloaded episodes"),
                 browsableFolder(MediaBrowserHelper.SAVED_ID, "Saved", "Saved episodes"),
                 browsableFolder(MediaBrowserHelper.HISTORY_ID, "History", "Recently played"),
                 browsableFolder(MediaBrowserHelper.PODCASTS_ID, "Podcasts", "Your subscriptions"),

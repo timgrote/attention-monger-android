@@ -62,6 +62,9 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  record: ^6.1.2
+  just_audio: ^0.10.5
+  uuid: ^4.5.2
 dev_dependencies:
   mockito: ^5.7.0
   # mocktail needs no codegen/build_runner - preferred for new tests. mockito is

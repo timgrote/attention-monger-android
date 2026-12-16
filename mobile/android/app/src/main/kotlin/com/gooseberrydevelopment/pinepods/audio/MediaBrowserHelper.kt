@@ -29,6 +29,7 @@ class MediaBrowserHelper(
         const val ROOT_ID = "__ROOT__"
         const val CURRENT_ID = "__CURRENT__"
         const val QUEUE_ID = "__QUEUE__"
+        const val CLEAN_ID = "__ASIDE_CLEAN__"
         const val DOWNLOADS_ID = "__DOWNLOADS__"
         const val MORE_ID = "__MORE__"
 
@@ -70,9 +71,9 @@ class MediaBrowserHelper(
                 iconUri = null
             ),
             createBrowsableItem(
-                mediaId = DOWNLOADS_ID,
-                title = "Downloads",
-                subtitle = "Downloaded episodes",
+                mediaId = CLEAN_ID,
+                title = "Clean library",
+                subtitle = "Shared episodes",
                 iconUri = null
             ),
             createBrowsableItem(
@@ -89,6 +90,7 @@ class MediaBrowserHelper(
      */
     fun getMoreMenuItems(): List<MediaBrowserCompat.MediaItem> {
         return listOf(
+            createBrowsableItem(mediaId = DOWNLOADS_ID, title = "Downloads", subtitle = "Downloaded episodes", iconUri = null),
             createBrowsableItem(
                 mediaId = SAVED_ID,
                 title = "Saved",
@@ -140,6 +142,7 @@ class MediaBrowserHelper(
                 AudioPlayerPlugin.logToFlutter("INFO", TAG, "Fetching queue from Flutter")
                 getQueue()
             }
+            parentId == CLEAN_ID -> getDownloads("getCleanLibrary")
             parentId == DOWNLOADS_ID -> {
                 AudioPlayerPlugin.logToFlutter("INFO", TAG, "Fetching downloads from Flutter")
                 getDownloads()
@@ -283,9 +286,9 @@ class MediaBrowserHelper(
     /**
      * Get downloaded episodes
      */
-    private suspend fun getDownloads(): List<MediaBrowserCompat.MediaItem> {
+    private suspend fun getDownloads(method: String = "getDownloads"): List<MediaBrowserCompat.MediaItem> {
         return suspendCancellableCoroutine { continuation ->
-            methodChannel.invokeMethod("getDownloads", null, object : MethodChannel.Result {
+            methodChannel.invokeMethod(method, null, object : MethodChannel.Result {
                 override fun success(result: Any?) {
                     val items = mutableListOf<MediaBrowserCompat.MediaItem>()
 

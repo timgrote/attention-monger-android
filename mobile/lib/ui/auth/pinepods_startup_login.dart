@@ -1,4 +1,5 @@
 // lib/ui/auth/pinepods_startup_login.dart
+import 'package:pinepods_mobile/aside/library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
@@ -27,7 +28,7 @@ class PinepodsStartupLogin extends StatefulWidget {
 }
 
 class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
-  final _serverController = TextEditingController();
+  final _serverController = TextEditingController(text: defaultServer);
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _mfaController = TextEditingController();
@@ -69,6 +70,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
     
     // Listen for server URL changes to check OIDC providers
     _serverController.addListener(_onServerUrlChanged);
+    _onServerUrlChanged();
     
     // Register global login success callback
     AuthNotifier.setGlobalLoginSuccessCallback(_handleLoginSuccess);
@@ -512,16 +514,18 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          L.of(context)!.connect_to_get_started,
+                          'Sign in with your PinePods account',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 32),
 
-                        // Server URL Field
-                        TextFormField(
+                        ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Server settings'),
+                          children: [TextFormField(
                           controller: _serverController,
                           decoration: InputDecoration(
                             labelText: L.of(context)!.server_url,
@@ -541,7 +545,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                             return null;
                           },
                           textInputAction: TextInputAction.next,
-                        ),
+                        )]),
                         const SizedBox(height: 16),
 
                         // Username Field
@@ -698,7 +702,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                             ),
                           )
                               : Text(
-                            _showMfaField ? L.of(context)!.verify_mfa_code : L.of(context)!.connect_to_pinepods,
+                            _showMfaField ? L.of(context)!.verify_mfa_code : 'Sign in',
                             style: const TextStyle(fontSize: 16),
                           ),
                         ),
@@ -716,7 +720,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                                 child: Text(
                                   L.of(context)!.or_continue_with,
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Colors.grey[600],
+                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
                                   ),
                                 ),
                               ),
@@ -776,9 +780,9 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
 
                         // Additional Info
                         Text(
-                          L.of(context)!.no_server_learn_more,
+                          'Use the same account you use on the web.',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.grey[600],
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8),
                           ),
                           textAlign: TextAlign.center,
                         ),

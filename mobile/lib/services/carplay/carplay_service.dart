@@ -1,6 +1,7 @@
 // CarPlay service for iOS using flutter_carplay
 // Provides browsing interface matching Android Auto structure
 
+import 'package:pinepods_mobile/aside/library.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -429,6 +430,15 @@ class CarPlayService {
     // Now Playing and Saved are top-level tabs, so not included here
     final moreItems = [
       CPListItem(
+        text: 'Clean library',
+        detailText: 'Shared episodes',
+        onPress: (complete, item) {
+          _showDownloads(clean: true);
+          complete();
+        },
+        accessoryType: CPListItemAccessoryType.disclosureIndicator,
+      ),
+      CPListItem(
         text: L.current.queue,
         detailText: L.current.car_up_next,
         onPress: (complete, item) {
@@ -646,21 +656,24 @@ class CarPlayService {
     }
   }
 
-  void _showDownloads() async {
+  void _showDownloads({bool clean = false}) async {
     log.info('Showing downloads');
 
     final template = CPListTemplate(
       sections: [],
-      title: L.current.downloads,
+      title: clean ? 'Clean library' : L.current.downloads,
       systemIcon: 'arrow.down.circle.fill',
-      emptyViewTitleVariants: ['No Downloads'],
-      emptyViewSubtitleVariants: ['Downloaded episodes appear here'],
+      emptyViewTitleVariants: [clean ? 'No clean episodes' : 'No Downloads'],
+      emptyViewSubtitleVariants: [clean ? 'Sign in to Aside on your phone' : 'Downloaded episodes appear here'],
     );
 
     FlutterCarplay.push(template: template, animated: true);
 
+    if (clean && !_isReady) return;
     try {
-      final downloads = await repository.findDownloads();
+      final downloads = clean
+          ? (await cleanLibrary(pinepodsService!, settingsService.pinepodsUserId!)).map(_convertPinepodsEpisode)
+          : await repository.findDownloads();
       final items = downloads.take(50).map((ep) => _createEpisodeItem(ep)).toList();
 
       await _flutterCarplay.updateListTemplateSections(

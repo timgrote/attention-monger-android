@@ -1,0 +1,711 @@
+part of 'player.dart';
+
+class _Reader extends StatefulWidget {
+  const _Reader({required this.session, this.marker});
+  final _Session session;
+  final Json? marker;
+  @override
+  State<_Reader> createState() => _ReaderState();
+}
+
+class _ReaderState extends State<_Reader> {
+  _Session get s => widget.session;
+  AsideApi get api => s.api;
+  final scroll = ItemScrollController();
+  final expanded = <int>{};
+  final position = ValueNotifier(0);
+  final voice = clips.AudioPlayer();
+  StreamSubscription? updates, playback;
+  Rows rows = [];
+  PassageIndex? index;
+  Json? moving;
+  int initial = 0;
+  double height = .91;
+  bool follow = true, loading = false;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    // A car or headset can change the episode behind the sheet. Remove
+    // only this reader, leaving any open draft available to copy or discard.
+    s.ended.future.then((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null && route.isActive) {
+        Navigator.of(context).removeRoute(route);
+      }
+    });
+    follow = widget.marker == null;
+    position.value = s.position;
+    updates = s.audio.playPosition?.listen((event) {
+      if (!mounted || !s.current) return;
+      final ms = event.position.inMilliseconds;
+      final changed = passageAt(rows, position.value) != passageAt(rows, ms);
+      position.value = ms;
+      if (changed && follow) jump();
+    });
+    playback = s.audio.playingState?.listen((state) {
+      if (state == AudioState.playing) voice.stop();
+    });
+    load();
+  }
+
+  @override
+  void dispose() {
+    updates?.cancel();
+    playback?.cancel();
+    voice.dispose();
+    position.dispose();
+    super.dispose();
+  }
+
+  void jump() {
+    final target = passageAt(rows, position.value);
+    if (target >= 0 && scroll.isAttached) {
+      scroll.scrollTo(
+        index: target,
+        alignment: .24,
+        duration: const Duration(milliseconds: 280),
+      );
+    }
+  }
+
+  Future<void> load({int? reveal}) async {
+    if (loading || !s.current) return;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      s.profile ??= await api.request(api.player);
+      final result = await Future.wait<dynamic>([
+        api.request(api.highlights),
+        api.notes(s.profile!['episode']),
+      ]);
+      if (!mounted) return;
+      final Json data = result.first;
+      final Rows marks = (data['items'] as List).cast<Json>();
+      rows = (data['sentences'] as List).cast<Json>();
+      final marker = widget.marker;
+      final highlight = marks
+          .where((m) => m['id'] == marker?['id'])
+          .firstOrNull;
+      final anchor =
+          reveal ?? highlight?['focus_ms'] ?? marker?['ms'] ?? s.position;
+      final target = passageAt(rows, anchor);
+      if (index == null) {
+        initial = target < 0 ? (marker == null ? 0 : rows.length) : target;
+      }
+      if (reveal != null || index == null && marker != null) {
+        expanded.add(target);
+      }
+      index = PassageIndex(rows, result.last, marks);
+      if (reveal != null) {
+        follow = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && scroll.isAttached) {
+            scroll.jumpTo(
+              index: target < 0 ? rows.length : target,
+              alignment: .1,
+            );
+          }
+        });
+      }
+    } catch (e) {
+      error = problem(e);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> write(int ms, {Json? root}) async {
+    await voice.stop();
+    if (!mounted) return;
+    if (await s.compose(context, ms, root: root) && mounted) {
+      await load(reveal: ms);
+    }
+  }
+
+  Future<void> edit(String path, {Json? patch}) async {
+    if (patch == null &&
+        await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Delete this item?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+            ) !=
+            true) {
+      return;
+    }
+    try {
+      await api.request(
+        path,
+        method: patch == null ? 'DELETE' : 'PATCH',
+        body: patch,
+      );
+      await s.refresh();
+      if (mounted) await load();
+    } catch (e) {
+      if (mounted) notify(context, problem(e));
+    }
+  }
+
+  Future<void> seek(int ms) async {
+    if (moving != null) {
+      final h = moving!;
+      setState(() => moving = null);
+      await edit(
+        '${api.highlights}/${h["id"]}',
+        patch: {'scope': h['scope'], 'edited_ms': ms},
+      );
+      return;
+    }
+    await voice.stop();
+    if (!mounted) return;
+    setState(() => follow = true);
+    await s.seek(math.max(0, ms - 250));
+  }
+
+  Future<void> copy(String text) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) notify(context, 'Copied');
+    } catch (_) {
+      if (mounted) notify(context, 'Clipboard unavailable');
+    }
+  }
+
+  Future<void> menu(int ms, String text) async {
+    final action = await showModalBottomSheet<int>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add_comment_outlined),
+              title: Text('Add note at ${clock(ms)}'),
+              onTap: () => Navigator.pop(ctx, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.thumb_up_outlined),
+              title: const Text('Share highlight'),
+              onTap: () => Navigator.pop(ctx, 1),
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('Copy sentence'),
+              onTap: () => Navigator.pop(ctx, 2),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (action == 0) await write(ms);
+    if (action == 1) await mark(ms);
+    if (action == 2) await copy(text);
+  }
+
+  Future<void> mark(int ms) async {
+    await s.mark(context, ms);
+    if (mounted) await load();
+  }
+
+  Widget sentence(int i) {
+    final row = rows[i];
+    final List times = row['word_starts'];
+    final String text = row['text'];
+    final words = text.split(' ');
+    final yellow =
+        index!.marks.containsKey(i) ||
+        index!.paragraphs.contains(row['paragraph']);
+    final notes = index!.threads[i];
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            TextButton(
+              onPressed: () => seek(row['start']),
+              child: Text(clock(row['start'])),
+            ),
+            if (notes != null)
+              TextButton.icon(
+                icon: Icon(
+                  expanded.contains(i)
+                      ? Icons.remove_circle_outline
+                      : Icons.add_circle_outline,
+                ),
+                label: Text(
+                  '${notes.length} ${notes.length == 1 ? "note" : "notes"}',
+                ),
+                onPressed: () {
+                  if (!expanded.contains(i) && s.playing) s.audio.pause();
+                  setState(() {
+                    follow = false;
+                    if (!expanded.remove(i)) expanded.add(i);
+                  });
+                },
+              ),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Sentence actions',
+              onPressed: () => menu(row['start'], text),
+              icon: const Icon(Icons.more_horiz),
+            ),
+          ],
+        ),
+        ValueListenableBuilder<int>(
+          valueListenable: position,
+          builder: (_, ms, child) {
+            final current = ms >= row['start'] && ms < row['end']
+                ? times.lastIndexWhere((t) => t <= ms)
+                : -1;
+            return Wrap(
+              children: [
+                for (var w = 0; w < words.length; w++)
+                  GestureDetector(
+                    onTap: () =>
+                        seek(w < times.length ? times[w] : row['start']),
+                    onLongPress: () =>
+                        menu(w < times.length ? times[w] : row['start'], text),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 110),
+                      decoration: BoxDecoration(
+                        color: yellow
+                            ? Colors.amber.withValues(
+                                alpha: theme.brightness == Brightness.dark
+                                    ? 0.32
+                                    : 0.45,
+                              )
+                            : null,
+                        border: Border(
+                          bottom: BorderSide(
+                            width: 2,
+                            color: current == w
+                                ? theme.colorScheme.primary
+                                : Colors.transparent,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        '${words[w]} ',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          height: 1.55,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget highlight(Json h) {
+    final path = '${api.highlights}/${h["id"]}';
+    return Row(
+      children: [
+        const Icon(Icons.thumb_up, size: 17, color: Colors.amber),
+        Expanded(
+          child: TextButton(
+            onPressed: () => seek(h['ms']),
+            child: Text('${h["name"]} · ${clock(h["ms"])}'),
+          ),
+        ),
+        if (h['mine'])
+          PopupMenuButton<String>(
+            tooltip: 'Edit highlight',
+            icon: const Icon(Icons.edit_outlined),
+            onSelected: (a) {
+              if (a == 'move') {
+                setState(() => moving = h);
+                return;
+              }
+              edit(
+                path,
+                patch: a == 'delete'
+                    ? null
+                    : {'scope': a, 'edited_ms': h['focus_ms']},
+              );
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'sentence', child: Text('Sentence')),
+              PopupMenuItem(value: 'paragraph', child: Text('Paragraph')),
+              PopupMenuItem(value: 'move', child: Text('Move highlight')),
+              PopupMenuItem(value: 'delete', child: Text('Delete')),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget note(Json n) {
+    final root = n['id'] == n['root'];
+    final String text = n['caption'];
+    return Card(
+      margin: EdgeInsets.fromLTRB(root ? 0 : 20, 6, 0, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    n['name'],
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                ),
+                if (n['visibility'] == 'private')
+                  const Icon(Icons.lock_outline, size: 16),
+                TextButton(
+                  onPressed: () => seek(n['seek_ms']),
+                  child: Text(clock(n['seek_ms'])),
+                ),
+                if (text.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Copy comment',
+                    onPressed: () => copy(text),
+                    icon: const Icon(Icons.copy, size: 18),
+                  ),
+                if (n['mine'])
+                  IconButton(
+                    tooltip: 'Delete note',
+                    onPressed: () => edit('notes/${n["id"]}'),
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                  ),
+              ],
+            ),
+            if (text.isNotEmpty) SelectableText(text),
+            if (n['size'] > 0)
+              _Clip(key: ValueKey(n['id']), note: n, reader: this),
+            if (root && n['visibility'] != 'private')
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => write(n['seek_ms'], root: n),
+                  icon: const Icon(Icons.reply),
+                  label: const Text('Reply'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget item(BuildContext ctx, int i) {
+    final footer = i == rows.length;
+    if (footer) i = -1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!footer)
+          sentence(i)
+        else if (rows.isEmpty ||
+            index!.threads.containsKey(-1) ||
+            index!.marks.containsKey(-1))
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('Waiting for transcript · Listen or add notes below'),
+          ),
+        for (final h in index!.marks[i] ?? <Json>[]) highlight(h),
+        if (footer || expanded.contains(i))
+          for (final n in index!.threads[i] ?? <Json>[]) note(n),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context).height;
+    return SizedBox(
+      height: screen * height,
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onVerticalDragUpdate: (d) => setState(
+                    () =>
+                        height = (height - d.delta.dy / screen).clamp(.42, .96),
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 48,
+                      height: 4,
+                      margin: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).dividerColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        moving != null ? 'Tap a new passage' : 'Transcript',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                    if (moving != null)
+                      TextButton(
+                        onPressed: () => setState(() => moving = null),
+                        child: const Text('Cancel'),
+                      )
+                    else if (!follow)
+                      TextButton(
+                        onPressed: () {
+                          setState(() => follow = true);
+                          jump();
+                        },
+                        child: const Text('Follow'),
+                      ),
+                    IconButton(
+                      tooltip: 'Refresh',
+                      onPressed: loading ? null : () => load(),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    const CloseButton(),
+                  ],
+                ),
+                if (loading) const LinearProgressIndicator(),
+                if (error != null) Text(error!),
+                Expanded(
+                  child: index == null
+                      ? const SizedBox.shrink()
+                      : NotificationListener<ScrollUpdateNotification>(
+                          onNotification: (n) {
+                            if (follow && n.dragDetails != null) {
+                              setState(() => follow = false);
+                            }
+                            return false;
+                          },
+                          child: ScrollablePositionedList.builder(
+                            itemScrollController: scroll,
+                            initialScrollIndex: initial.clamp(0, rows.length),
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 80),
+                            itemCount: rows.length + 1,
+                            itemBuilder: item,
+                          ),
+                        ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    IconButton(
+                      tooltip: 'Share highlight',
+                      onPressed: () => mark(s.position),
+                      icon: const Icon(Icons.thumb_up_outlined),
+                    ),
+                    StreamBuilder(
+                      stream: s.audio.playingState,
+                      builder: (_, snap) => IconButton.filled(
+                        onPressed: () async {
+                          if (!s.current) return;
+                          if (s.playing) {
+                            await s.audio.pause();
+                          } else {
+                            await voice.stop();
+                            if (s.current) await s.audio.play();
+                          }
+                        },
+                        tooltip: s.playing ? 'Pause' : 'Play',
+                        icon: Icon(s.playing ? Icons.pause : Icons.play_arrow),
+                      ),
+                    ),
+                    ValueListenableBuilder<int>(
+                      valueListenable: position,
+                      builder: (_, ms, child) => Text(clock(ms)),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => write(s.position),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Note'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Clip extends StatefulWidget {
+  const _Clip({super.key, required this.note, required this.reader});
+  final Json note;
+  final _ReaderState reader;
+  @override
+  State<_Clip> createState() => _ClipState();
+}
+
+class _ClipState extends State<_Clip> {
+  String? text;
+  bool failed = false, busy = false;
+  Timer? timer;
+  File? file;
+  String get id => widget.note['id'];
+  clips.AudioPlayer get player => widget.reader.voice;
+  bool get selected => player.audioSource?.sequence.firstOrNull?.tag == id;
+  @override
+  void initState() {
+    super.initState();
+    fetch();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    final f = file;
+    if (f != null) unawaited(remove(f));
+    super.dispose();
+  }
+
+  Future<void> remove(File f) async {
+    if (await f.exists()) await f.delete();
+  }
+
+  Future<void> fetch({bool retry = false}) async {
+    try {
+      final Json data = await widget.reader.api.request(
+        'notes/$id/transcript',
+        method: retry ? 'PUT' : 'GET',
+      );
+      if (!mounted) return;
+      setState(() {
+        text = data['body'];
+        failed = data['state'] == 'failed' || data['state'] == 'absent';
+      });
+      if (data['state'] == 'queued') {
+        timer = Timer(const Duration(seconds: 5), fetch);
+      }
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  Future<void> toggle() async {
+    final reader = widget.reader;
+    final audio = player;
+    setState(() => busy = true);
+    try {
+      if (selected && audio.playing) {
+        await audio.pause();
+        return;
+      }
+      if (reader.s.playing) await reader.s.audio.pause();
+      if (!mounted) return;
+      if (!selected) {
+        await audio.stop();
+        if (file == null) {
+          final ext = switch (widget.note['mime']) {
+            'audio/mp4' || 'audio/x-m4a' => 'm4a',
+            'audio/mpeg' => 'mp3',
+            _ => widget.note['mime'].toString().split('/').last,
+          };
+          final tmp = File(
+            '${(await getTemporaryDirectory()).path}/${ids.v4()}.$ext',
+          );
+          try {
+            await reader.api.download(id, tmp);
+          } catch (_) {
+            await remove(tmp);
+            rethrow;
+          }
+          if (!mounted) {
+            await remove(tmp);
+            return;
+          }
+          file = tmp;
+        }
+        if (reader.s.playing || !reader.s.current) return;
+        await audio.setAudioSource(clips.AudioSource.file(file!.path, tag: id));
+      }
+      if (!mounted || reader.s.playing || !selected) return;
+      if (audio.processingState == clips.ProcessingState.completed) {
+        await audio.seek(Duration.zero);
+      }
+      unawaited(
+        audio.play().catchError((Object e) {
+          if (mounted) notify(context, 'Audio unavailable');
+        }),
+      );
+    } catch (_) {
+      if (mounted) {
+        notify(context, 'Unable to play this recording on this device.');
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Row(
+        children: [
+          StreamBuilder(
+            stream: player.playerStateStream,
+            builder: (_, snap) {
+              final playing =
+                  selected &&
+                  player.playing &&
+                  player.processingState != clips.ProcessingState.completed;
+              return TextButton.icon(
+                onPressed: busy ? null : toggle,
+                icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                label: Text(
+                  busy
+                      ? 'Loading…'
+                      : playing
+                      ? 'Pause audio'
+                      : 'Play audio',
+                ),
+              );
+            },
+          ),
+          if (text != null)
+            IconButton(
+              tooltip: 'Copy spoken comment',
+              onPressed: () => widget.reader.copy(text!),
+              icon: const Icon(Icons.copy, size: 18),
+            ),
+        ],
+      ),
+      if (text != null)
+        SelectableText(text!)
+      else if (failed)
+        TextButton(
+          onPressed: () => fetch(retry: true),
+          child: const Text('Retry transcription'),
+        )
+      else
+        const Text('Transcribing…'),
+    ],
+  );
+}

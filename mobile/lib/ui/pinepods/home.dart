@@ -1,5 +1,7 @@
 // lib/ui/pinepods/home.dart
 import 'dart:async';
+import 'package:pinepods_mobile/aside/clean_library.dart';
+import 'package:pinepods_mobile/ui/podcast/now_playing.dart' show showNowPlaying;
 
 import 'package:flutter/material.dart';
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
@@ -906,6 +908,27 @@ class _PinepodsHomeState extends State<PinepodsHome> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.headphones_rounded, color: Colors.orange),
+                    title: const Text('Clean library'),
+                    subtitle: const Text('Shared shows · Episodes with sponsor breaks removed'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      final user = context.read<SettingsBloc>().currentSettings.pinepodsUserId;
+                      final audio = _audioService;
+                      if (user == null || audio == null) return;
+                      Navigator.of(context).push(MaterialPageRoute(builder: (page) => CleanLibrary(
+                        api: _pinepodsService, userId: user,
+                        play: (episode) async {
+                          await audio.playPinepodsEpisode(pinepodsEpisode: episode);
+                          if (page.mounted) await showNowPlaying(page);
+                        },
+                      )));
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
                 // Stats Overview Section
                 _buildStatsSection(),
                 if (_homeData!.weeklyStats.hasActivity) ...[

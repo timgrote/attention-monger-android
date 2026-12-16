@@ -415,6 +415,7 @@ class PinepodsMediaService : MediaLibraryService() {
             MediaBrowserHelper.ROOT_ID,
             MediaBrowserHelper.CURRENT_ID,
             MediaBrowserHelper.QUEUE_ID,
+            MediaBrowserHelper.CLEAN_ID,
             MediaBrowserHelper.DOWNLOADS_ID,
             MediaBrowserHelper.MORE_ID,
             MediaBrowserHelper.SAVED_ID,

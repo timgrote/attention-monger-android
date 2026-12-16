@@ -6,6 +6,8 @@
 // bar and nothing else.
 
 import 'dart:async';
+import 'package:pinepods_mobile/aside/player.dart';
+import 'package:pinepods_mobile/aside/library.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -169,12 +171,30 @@ class _PlayerSurface extends StatelessWidget {
             minimum: EdgeInsets.only(top: topInset),
             child: LayoutBuilder(builder: (context, constraints) {
               final wide = constraints.maxWidth > constraints.maxHeight && constraints.maxWidth >= 600;
+              final audio = GlobalServices.pinepodsAudioService;
+              final episodeId = audio?.currentEpisodeId;
+              final aside = episodeId != null && audio?.isYoutube == false &&
+                  GlobalServices.pinepodsService?.isAuthenticated == true && isCleanShow(episode.podcast);
               final controls = <Widget>[
                 _TitleBlock(episode: episode, accent: accent),
                 const SizedBox(height: 16),
-                _ScrubBar(episode: episode, accent: accent),
-                const SizedBox(height: 4),
-                _Transport(episode: episode, accent: accent),
+                if (aside)
+                  Theme(
+                    data: asidePlayerTheme(context),
+                    child: AsidePlayer(
+                      key: ValueKey(episodeId),
+                      id: episodeId,
+                      duration: episode.duration,
+                      player: context.read<AudioPlayerService>(),
+                      scrubber: _ScrubBar(episode: episode, accent: accent),
+                      transport: _Transport(episode: episode, accent: accent),
+                    ),
+                  )
+                else ...[
+                  _ScrubBar(episode: episode, accent: accent),
+                  const SizedBox(height: 4),
+                  _Transport(episode: episode, accent: accent),
+                ],
                 const SizedBox(height: 16),
                 _ActionRow(episode: episode, accent: accent),
               ];
@@ -195,7 +215,7 @@ class _PlayerSurface extends StatelessWidget {
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(16, 0, 32, 16),
-                              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: controls),
+                              child: Center(child: SingleChildScrollView(child: Column(children: controls))),
                             ),
                           ),
                         ],
@@ -205,6 +225,15 @@ class _PlayerSurface extends StatelessWidget {
                 );
               }
 
+              if (aside && constraints.maxHeight < 620) {
+                return Column(children: [
+                  _Header(episode: episode),
+                  Expanded(child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Column(children: controls),
+                  )),
+                ]);
+              }
               return Column(
                 children: [
                   _Header(episode: episode),

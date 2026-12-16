@@ -1,5 +1,6 @@
 // Native audio player service using platform channels instead of just_audio/audio_service
 
+import 'package:pinepods_mobile/aside/library.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -201,6 +202,9 @@ class NativeAudioPlayerService extends AudioPlayerService {
           return await _getCurrentForCar();
         case 'getQueue':
           return await _getQueueForCar();
+        case 'getCleanLibrary':
+          return await _carList('Clean library', (api, userId) async =>
+              (await cleanLibrary(api, userId)).map(_pinepodsEpisodeToCarMap).toList());
         case 'getDownloads':
           return await _getDownloadsForCar();
         case 'getSaved':
@@ -688,10 +692,11 @@ class NativeAudioPlayerService extends AudioPlayerService {
 
   @override
   Future<void> seek({required int position}) async {
-    log.info('seek to $position seconds');
+    await seekMilliseconds(position * 1000);
+  }
+
+  Future<void> seekMilliseconds(int positionMs) async {
     try {
-      // Convert seconds to milliseconds for native player
-      final positionMs = position * 1000;
       await platform.invokeMethod('seek', {'position': positionMs});
       // Persist the new position immediately so a crash/quick-close right after
       // a scrub doesn't lose it (steady-state saver only runs every 15s).

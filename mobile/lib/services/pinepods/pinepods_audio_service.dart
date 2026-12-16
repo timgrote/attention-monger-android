@@ -1,5 +1,6 @@
 // lib/services/pinepods/pinepods_audio_service.dart
 
+import 'package:pinepods_mobile/aside/library.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pinepods_mobile/entities/downloadable.dart';
@@ -1027,7 +1028,7 @@ class PinepodsAudioService {
   Episode _convertToEpisode(PinepodsEpisode pinepodsEpisode, PlayEpisodeDetails playDetails, Map<String, dynamic>? podcast2Data) {
     // Determine the content URL
     String contentUrl;
-    if (pinepodsEpisode.downloaded && _currentEpisodeId != null && _currentUserId != null) {
+    if ((pinepodsEpisode.downloaded || isCleanShow(pinepodsEpisode.podcastName)) && _currentEpisodeId != null && _currentUserId != null) {
       // Use stream URL for local episodes
       contentUrl = _pinepodsService.getStreamUrl(
         _currentEpisodeId!,

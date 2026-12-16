@@ -115,7 +115,14 @@ class PinepodsAudioPlayer: NSObject {
     @discardableResult
     private func activateAudioSession() -> Bool {
         do {
-            try AVAudioSession.sharedInstance().setActive(true)
+            // Voice notes temporarily switch the shared session to recording.
+            // Restore podcast routing before resuming, including on CarPlay.
+            let session = AVAudioSession.sharedInstance()
+            if session.category != .playback || session.mode != .spokenAudio {
+                try session.setCategory(.playback, mode: .spokenAudio,
+                                        options: [.allowAirPlay, .allowBluetoothA2DP])
+            }
+            try session.setActive(true)
             return true
         } catch {
             NSLog("[PinepodsAudioPlayer] Could not activate audio session: \(error)")
