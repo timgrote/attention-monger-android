@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import 'package:pinepods_mobile/bloc/podcast/podcast_bloc.dart';
+import 'package:pinepods_mobile/aside/web_link.dart';
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
 import 'package:pinepods_mobile/core/download_cleanup.dart';
 import 'package:pinepods_mobile/core/utils.dart';
@@ -596,7 +597,7 @@ class _WebAppInfoWidget extends StatelessWidget {
     return Consumer<SettingsBloc>(
       builder: (context, settingsBloc, child) {
         final settings = settingsBloc.currentSettings;
-        final serverUrl = settings.pinepodsServer;
+        final serverUrl = webAppLink(settings.pinepodsServer);
 
         // Only show if user is connected to a server
         if (serverUrl == null || serverUrl.isEmpty) {
@@ -629,9 +630,14 @@ class _WebAppInfoWidget extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(
+                  SelectableText(
                     L.of(context)!.web_app_settings_description(serverUrl),
                     style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  TextButton.icon(
+                    onPressed: () => copyWebAppLink(context, serverUrl),
+                    icon: const Icon(PhosphorIconsRegular.linkSimple, size: 18),
+                    label: Text(L.of(context)!.copy_web_app_link),
                   ),
                 ],
               ),

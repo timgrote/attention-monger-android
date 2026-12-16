@@ -12,6 +12,7 @@ import 'package:pinepods_mobile/bloc/podcast/episode_bloc.dart';
 import 'package:pinepods_mobile/bloc/podcast/podcast_bloc.dart';
 import 'package:pinepods_mobile/bloc/podcast/queue_bloc.dart';
 import 'package:pinepods_mobile/bloc/search/search_bloc.dart';
+import 'package:pinepods_mobile/aside/web_link.dart';
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
 import 'package:pinepods_mobile/bloc/ui/pager_bloc.dart';
 import 'package:pinepods_mobile/core/environment.dart';
@@ -822,6 +823,17 @@ class _PinepodsHomePageState extends State<PinepodsHomePage> with WidgetsBinding
                                 ),
                                 PopupMenuItem<String>(
                                   textStyle: Theme.of(context).textTheme.titleMedium,
+                                  value: 'copyWebLink',
+                                  child: Row(
+                                    children: [
+                                      const Icon(PhosphorIconsRegular.linkSimple, size: 18),
+                                      const SizedBox(width: 8),
+                                      Flexible(child: Text(L.of(context)!.copy_web_app_link)),
+                                    ],
+                                  ),
+                                ),
+                                PopupMenuItem<String>(
+                                  textStyle: Theme.of(context).textTheme.titleMedium,
                                   value: 'settings',
                                   child: Row(
                                     children: [
@@ -934,6 +946,10 @@ class _PinepodsHomePageState extends State<PinepodsHomePage> with WidgetsBinding
   }
 
   void _menuSelect(String choice) async {
+    if (choice == 'copyWebLink') {
+      await copyWebAppLink(context, context.read<SettingsBloc>().currentSettings.pinepodsServer);
+      return;
+    }
     var textFieldController = TextEditingController();
     var podcastBloc = Provider.of<PodcastBloc>(context, listen: false);
     final theme = Theme.of(context);

@@ -855,6 +855,8 @@
   "share_episode_title": "Share Episode",
   "share_link_description": "Anyone with this link can listen to the episode. The link expires in 60 days.",
   "link_copied": "Link copied",
+  "copy_web_app_link": "Copy web app link",
+  "web_app_copy_failed": "Couldn’t copy the web app link.",
   "copy": "Copy",
   "share": "Share",
   "saved_sync_when_online": "Saved — will sync when online",
