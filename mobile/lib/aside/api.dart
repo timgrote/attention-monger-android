@@ -114,30 +114,6 @@ class AsideApi {
     }
     return length;
   }
-
-  Future<String> dictate(File file, bool Function() cancelled) async {
-    final job = ids.v4();
-    final path = 'dictations/$job';
-    try {
-      final size = await upload(job, file, cancelled);
-      Json result = await request(path, method: 'PUT', body: {'size': size});
-      while (result['state'] == 'queued' && !cancelled()) {
-        await Future<void>.delayed(const Duration(seconds: 2));
-        if (cancelled()) break;
-        result = await request(path);
-      }
-      if (result['state'] != 'ready') {
-        throw const AsideError('Could not transcribe. Please try again.');
-      }
-      return result['body'] as String;
-    } finally {
-      try {
-        await request(path, method: 'DELETE');
-      } catch (_) {
-        /* Server expires abandoned jobs. */
-      }
-    }
-  }
 }
 
 // Sentence indices are stable only within the loaded transcript. Notes keep

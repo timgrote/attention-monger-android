@@ -19,11 +19,7 @@ class _EditorState extends State<_Editor> {
   late bool shared = prefs['visibility'] == 'public';
   late bool automatic = prefs['automatic'] == true;
   File? file;
-  bool recording = false,
-      paused = false,
-      dictating = false,
-      busy = false,
-      sending = false;
+  bool recording = false, paused = false, busy = false;
   String? error, progress;
   Timer? ticker;
   StreamSubscription<AudioState>? events;
@@ -75,7 +71,6 @@ class _EditorState extends State<_Editor> {
       if (mounted) {
         setState(() {
           busy = false;
-          sending = false;
           progress = null;
         });
       }
@@ -92,7 +87,8 @@ class _EditorState extends State<_Editor> {
     if (mounted) Navigator.pop(context, false);
   }
 
-  Future<void> start(bool dictate) async {
+  Future<void> start() async {
+    FocusScope.of(context).unfocus();
     if (!await recorder.hasPermission()) {
       throw const AsideError('Allow microphone access to record a note.');
     }
@@ -111,7 +107,6 @@ class _EditorState extends State<_Editor> {
     file = capture;
     recording = true;
     paused = false;
-    dictating = dictate;
     watch
       ..reset()
       ..start();
@@ -141,19 +136,7 @@ class _EditorState extends State<_Editor> {
       file = null;
       throw const AsideError('Recording was interrupted. Try again.');
     }
-    if (dictating) {
-      setState(() => progress = 'Transcribing privately…');
-      try {
-        final words = await session.api.dictate(
-          file!,
-          () => !mounted || !session.current,
-        );
-        if (mounted) controller.text = words;
-      } finally {
-        await removeFile();
-        dictating = false;
-      }
-    } else if (automatic) {
+    if (automatic) {
       await post();
     }
   }
@@ -170,7 +153,6 @@ class _EditorState extends State<_Editor> {
       throw const AsideError('Write a thought or record audio first.');
     }
     setState(() {
-      sending = true;
       progress = clip == null ? 'Posting…' : 'Uploading recording…';
     });
     final size = clip == null
@@ -239,9 +221,7 @@ class _EditorState extends State<_Editor> {
                     ),
                   ),
                   TextButton(
-                    onPressed: busy && (!dictating || sending || recording)
-                        ? null
-                        : discard,
+                    onPressed: busy ? null : discard,
                     child: const Text('Discard'),
                   ),
                 ],
@@ -274,11 +254,7 @@ class _EditorState extends State<_Editor> {
               const SizedBox(height: 12),
               if (recording) ...[
                 Text(
-                  '${dictating
-                      ? "Dictating"
-                      : paused
-                      ? "Paused"
-                      : "Recording"} · ${clock(watch.elapsedMilliseconds)}',
+                  '${paused ? "Paused" : "Recording"} · ${clock(watch.elapsedMilliseconds)}',
                   style: theme.textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 12),
@@ -295,9 +271,7 @@ class _EditorState extends State<_Editor> {
                       child: FilledButton.icon(
                         onPressed: busy ? null : () => run(stop),
                         icon: const Icon(Icons.stop),
-                        label: Text(
-                          automatic && !dictating ? 'Stop & post' : 'Stop',
-                        ),
+                        label: Text(automatic ? 'Stop & post' : 'Stop'),
                       ),
                     ),
                   ],
@@ -307,40 +281,13 @@ class _EditorState extends State<_Editor> {
                   Text(
                     'Audio · ${clock(watch.elapsedMilliseconds)} · Transcript generated after posting',
                   ),
-                TextField(
+                NoteInput(
                   controller: controller,
-                  onChanged: (_) => setState(() {}),
                   enabled: !busy,
-                  minLines: 2,
-                  maxLines: 6,
-                  maxLength: file == null ? 100000 : 500,
-                  decoration: InputDecoration(
-                    hintText: file == null
-                        ? 'Write a thought…'
-                        : 'Optional summary',
-                    counterText: '',
-                  ),
+                  hasAudio: file != null,
+                  onChanged: (_) => setState(() {}),
+                  record: () => run(start),
                 ),
-                if (file == null)
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      TextButton.icon(
-                        onPressed: busy || controller.text.isNotEmpty
-                            ? null
-                            : () => run(() => start(true)),
-                        icon: const Icon(Icons.mic_none),
-                        label: const Text('Dictate text'),
-                      ),
-                      TextButton.icon(
-                        onPressed: busy || controller.text.length > 500
-                            ? null
-                            : () => run(() => start(false)),
-                        icon: const Icon(Icons.graphic_eq),
-                        label: const Text('Record audio'),
-                      ),
-                    ],
-                  ),
                 if (root == null)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,

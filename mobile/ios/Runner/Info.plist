@@ -108,7 +108,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record voice notes or dictate a comment on a podcast passage.</string>
+	<string>Record voice notes on podcast passages.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>File access is required to facilitate locating and importing OPML files</string>
 	<key>NSCameraUsageDescription</key>

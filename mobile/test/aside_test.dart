@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:pinepods_mobile/aside/note_input.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -65,7 +67,7 @@ void main() {
     },
   );
   test(
-    'long dictation is chunked, private and cleared even on failure',
+    'long recordings are uploaded in parts and a failed part stops the upload',
     () async {
       final dir = await Directory.systemTemp.createTemp();
       addTearDown(() => dir.delete(recursive: true));
@@ -74,7 +76,6 @@ void main() {
       ).writeAsBytes(Uint8List(chunkBytes + 13));
       for (final ok in [true, false]) {
         final sizes = <int>[];
-        final methods = <String>[];
         final api = AsideApi(
           'https://example.org',
           'test',
@@ -82,31 +83,78 @@ void main() {
           client: MockClient((r) async {
             expect(r.headers['X-Voice-Notes'], '1');
             expect(r.headers['Api-Key'], 'test');
-            if (r.url.path.contains('/parts/')) {
-              expect(r.url.pathSegments.last, sizes.length.toString());
-              sizes.add(r.bodyBytes.length);
-              return http.Response('', 204);
-            }
-            expect(r.url.path, contains('/dictations/'));
-            methods.add(r.method);
-            if (r.method == 'DELETE') return http.Response('', 204);
-            expect(jsonDecode(r.body)['size'], chunkBytes + 13);
-            return http.Response(
-              '{"state":"ready","body":"book"}',
-              ok ? 200 : 500,
+            expect(
+              r.url.path,
+              '/aside-api/v1/notes/clip/parts/${sizes.length}',
             );
+            sizes.add(r.bodyBytes.length);
+            return http.Response('', ok ? 204 : 500);
           }),
         );
-        final draft = api.dictate(audio, () => false);
+        final upload = api.upload('clip', audio, () => false);
         if (ok) {
-          expect(await draft, 'book');
+          expect(await upload, chunkBytes + 13);
         } else {
-          await expectLater(draft, throwsA(isA<AsideError>()));
+          await expectLater(upload, throwsA(isA<AsideError>()));
         }
-        expect(sizes, [chunkBytes, 13]);
-        expect(methods, ['PUT', 'DELETE']);
+        expect(sizes, [chunkBytes, if (ok) 13]);
         api.close();
       }
     },
   );
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+    for (final hasAudio in [false, true]) {
+      testWidgets('$platform note keyboard on open, hasAudio=$hasAudio', (
+        tester,
+      ) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(platform: platform),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    builder: (_) => NoteInput(
+                      controller: controller,
+                      enabled: true,
+                      hasAudio: hasAudio,
+                      onChanged: (_) {},
+                      record: () {},
+                    ),
+                  ),
+                  child: const Text('Note'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Note'));
+        await tester.pumpAndSettle();
+        expect(tester.testTextInput.isVisible, !hasAudio);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          !hasAudio,
+        );
+        expect(find.text('Dictate text'), findsNothing);
+        expect(
+          find.text('Record audio'),
+          hasAudio ? findsNothing : findsOneWidget,
+        );
+        if (!hasAudio) {
+          tester.testTextInput.enterText('A thought');
+          await tester.pump();
+          expect(controller.text, 'A thought');
+        }
+      });
+    }
+  }
 }

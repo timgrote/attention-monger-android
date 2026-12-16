@@ -11,6 +11,7 @@ import '../services/audio/audio_player_service.dart';
 import '../services/audio/native_audio_player_service.dart';
 import '../services/global_services.dart';
 import 'api.dart';
+import 'note_input.dart';
 
 part 'editor.dart';
 part 'reader.dart';
