@@ -16,6 +16,10 @@ import 'library.dart';
 import 'counts.dart';
 import 'api.dart';
 import 'note_input.dart';
+import 'moments.dart';
+import '../bloc/settings/settings_bloc.dart';
+import '../ui/podcast/skip_interval_icon.dart';
+import '../ui/icons/phosphor_icons.dart';
 
 part 'entry.dart';
 part 'editor.dart';
@@ -116,13 +120,18 @@ class _Session extends ChangeNotifier {
       await audio.play();
       return;
     }
+    await seekLoaded(ms);
+    if (current && !playing) await audio.play();
+  }
+
+  Future<void> seekLoaded(int ms) async {
+    if (!current || !loaded) return;
     final player = audio;
     if (player is NativeAudioPlayerService) {
       await player.seekMilliseconds(ms);
     } else {
       await player.seek(position: ms ~/ 1000);
     }
-    if (current && !playing) await audio.play();
   }
 
   Future<void> mark(BuildContext context, int ms) async {
@@ -208,8 +217,7 @@ class _AsidePlayerState extends State<AsidePlayer> {
   }
 
   Future<void> read([Json? marker]) async {
-    if (marker != null && session.playing) await session.audio.pause();
-    if (!mounted) return;
+    if (!mounted || !session.current) return;
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
@@ -254,9 +262,16 @@ class _AsidePlayerState extends State<AsidePlayer> {
                             height: 36,
                           ),
                           padding: EdgeInsets.zero,
-                          tooltip:
-                              '${group.value.length} at ${clock(group.value.first["ms"])}',
+                          tooltip: group.value.length == 1
+                              ? momentTitle(group.value.first)
+                              : '${group.value.length} nearby moments',
                           icon: Badge(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.secondaryContainer,
+                            textColor: Theme.of(
+                              context,
+                            ).colorScheme.onSecondaryContainer,
                             isLabelVisible: group.value.length > 1,
                             label: Text('${group.value.length}'),
                             child: group.value.first['kind'] == 'highlight'
@@ -274,30 +289,11 @@ class _AsidePlayerState extends State<AsidePlayer> {
                                   ),
                           ),
                           onPressed: () async {
-                            if (group.value.length == 1) {
-                              return read(group.value.first);
-                            }
                             final choice = await showModalBottomSheet<Json>(
                               context: context,
-                              builder: (ctx) => SafeArea(
-                                child: ListView(
-                                  shrinkWrap: true,
-                                  children: [
-                                    for (final m in group.value)
-                                      ListTile(
-                                        leading: Icon(
-                                          m['kind'] == 'note'
-                                              ? Icons.chat_bubble_outline
-                                              : Icons.thumb_up_outlined,
-                                        ),
-                                        title: Text(
-                                          '${m["kind"] == "note" ? "Conversation" : "Highlight"} · ${clock(m["ms"])}',
-                                        ),
-                                        onTap: () => Navigator.pop(ctx, m),
-                                      ),
-                                  ],
-                                ),
-                              ),
+                              showDragHandle: true,
+                              builder: (ctx) =>
+                                  MomentPicker(markers: group.value),
                             );
                             if (choice != null && mounted) await read(choice);
                           },

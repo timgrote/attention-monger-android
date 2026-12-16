@@ -13,6 +13,8 @@ class _ReaderState extends State<_Reader> {
   _Session get s => widget.session;
   AsideApi get api => s.api;
   final scroll = ItemScrollController();
+  final visible = ItemPositionsListener.create();
+  int? selectedPassage, dragMs, pendingMs;
   final expanded = <int>{};
   final position = ValueNotifier(0);
   final voice = clips.AudioPlayer();
@@ -48,8 +50,9 @@ class _ReaderState extends State<_Reader> {
       if (!mounted || !s.current || !s.loaded) return;
       final ms = event.position.inMilliseconds;
       final changed = passageAt(rows, position.value) != passageAt(rows, ms);
+      pendingMs = null;
       position.value = ms;
-      if (changed && follow) jump();
+      if (changed && follow && dragMs == null && !notesView) jump();
     });
     playback = s.audio.playingState?.listen((state) {
       if (state == AudioState.playing) voice.stop();
@@ -118,6 +121,7 @@ class _ReaderState extends State<_Reader> {
         initial = target < 0 ? (marker == null ? 0 : rows.length) : target;
       }
       if (reveal != null || index == null && marker != null) {
+        selectedPassage = target < 0 ? rows.length : target;
         expanded.add(target);
       }
       index = PassageIndex(rows, notes, marks);
@@ -207,11 +211,13 @@ class _ReaderState extends State<_Reader> {
     if (starting || !s.current) return;
     setState(() {
       starting = true;
+      selectedPassage = null;
       follow = true;
     });
     try {
       await voice.stop();
       if (mounted) await s.start(ms);
+      if (mounted && s.loaded) pendingMs = null;
       if (mounted && !notesView) jump();
     } catch (_) {
       if (mounted) notify(context, 'Could not start this episode. Try again.');
@@ -221,11 +227,12 @@ class _ReaderState extends State<_Reader> {
   }
 
   void transcript([int? ms]) {
-    final i = passageAt(rows, ms ?? s.position);
+    final i = passageAt(rows, ms ?? position.value);
     setState(() {
       notesView = false;
       follow = ms == null;
       initial = i < 0 ? (ms == null ? 0 : rows.length) : i;
+      selectedPassage = ms == null ? null : initial;
       if (ms != null) expanded.add(i);
     });
   }
@@ -246,8 +253,8 @@ class _ReaderState extends State<_Reader> {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               TextButton(
-                onPressed: () => write(s.position),
-                child: Text('Add a note at ${clock(s.position)}'),
+                onPressed: () => write(position.value),
+                child: Text('Add a note at ${clock(position.value)}'),
               ),
             ],
           ),
@@ -362,9 +369,9 @@ class _ReaderState extends State<_Reader> {
                   '${notes.length} ${notes.length == 1 ? "note" : "notes"}',
                 ),
                 onPressed: () {
-                  if (!expanded.contains(i) && s.playing) s.audio.pause();
                   setState(() {
                     follow = false;
+                    selectedPassage = i;
                     if (!expanded.remove(i)) expanded.add(i);
                   });
                 },
@@ -548,11 +555,235 @@ class _ReaderState extends State<_Reader> {
     );
   }
 
+  void visit(int i) {
+    if (!scroll.isAttached || moving != null) return;
+    setState(() {
+      follow = false;
+      selectedPassage = i;
+      expanded.add(i == rows.length ? -1 : i);
+    });
+    scroll.jumpTo(index: i, alignment: 0.04);
+  }
+
+  Widget navigation(PassageIndex passages) {
+    final stops = PassageStops(passages, rows.length);
+    if (moving != null || (stops.rows.isEmpty && follow)) {
+      return const SizedBox.shrink();
+    }
+    return ValueListenableBuilder(
+      valueListenable: visible.itemPositions,
+      builder: (_, items, child) {
+        final onScreen = items.where(
+          (item) => item.itemTrailingEdge > 0 && item.itemLeadingEdge < 1,
+        );
+        final top = onScreen.isEmpty
+            ? initial
+            : onScreen.map((p) => p.index).reduce(math.min);
+        final playingRow = passageAt(rows, position.value);
+        final anchor =
+            selectedPassage ?? (follow && playingRow >= 0 ? playingRow : top);
+        final at = stops.rows.indexOf(anchor);
+        final before = stops.previous(anchor), after = stops.next(anchor);
+        final key = anchor == rows.length ? -1 : anchor;
+        final name = passages.threads.containsKey(key)
+            ? (passages.marks.containsKey(key) ? 'Moment' : 'Conversation')
+            : 'Highlight';
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (stops.rows.isNotEmpty) ...[
+              IconButton(
+                tooltip: 'Previous moment',
+                onPressed: before == null ? null : () => visit(before),
+                icon: const Icon(Icons.chevron_left_rounded, size: 30),
+              ),
+              Expanded(
+                child: Text(
+                  at < 0
+                      ? '${stops.rows.length} marked ${stops.rows.length == 1 ? "passage" : "passages"}'
+                      : '$name · ${at + 1} of ${stops.rows.length}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next moment',
+                onPressed: after == null ? null : () => visit(after),
+                icon: const Icon(Icons.chevron_right_rounded, size: 30),
+              ),
+            ],
+            if (!follow)
+              TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    follow = true;
+                    selectedPassage = null;
+                  });
+                  jump();
+                },
+                icon: const Icon(Icons.my_location, size: 18),
+                label: const Text('Follow'),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  int get durationMs {
+    final time = s.loaded
+        ? s.audio.playPosition?.valueOrNull?.length.inMilliseconds
+        : null;
+    if (time != null && time > 0) return time;
+    return (s.episode?.episodeDuration ?? 0) * 1000;
+  }
+
+  // A scrub while paused stays paused. An unloaded episode is cued locally
+  // until Play, so browsing another transcript never replaces the stream.
+  Future<void> cue(int ms) async {
+    if (!s.current) return;
+    final target = ms.clamp(0, math.max(durationMs, 0)).toInt();
+    setState(() {
+      dragMs = null;
+      follow = true;
+      selectedPassage = null;
+      pendingMs = s.loaded ? null : target;
+      position.value = target;
+    });
+    jump();
+    if (s.loaded) await s.seekLoaded(target);
+  }
+
+  Widget transport(bool compact) {
+    final theme = Theme.of(context);
+    final settings = context.read<SettingsBloc>().currentSettings;
+    final size = compact ? 52.0 : 72.0;
+    Widget skip(bool forward) {
+      final seconds = forward
+          ? settings.fastForwardInterval
+          : settings.rewindInterval;
+      return IconButton(
+        tooltip: '${forward ? "Forward" : "Back"} $seconds seconds',
+        onPressed: starting || durationMs <= 0
+            ? null
+            : () => cue(position.value + (forward ? 1 : -1) * seconds * 1000),
+        icon: SkipIntervalIcon(
+          icon: forward
+              ? PhosphorIconsRegular.arrowClockwise
+              : PhosphorIconsRegular.arrowCounterClockwise,
+          seconds: seconds,
+          size: compact ? 30 : 38,
+        ),
+      );
+    }
+
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(8, compact ? 0 : 6, 8, compact ? 2 : 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ValueListenableBuilder<int>(
+              valueListenable: position,
+              builder: (_, ms, child) {
+                final duration = durationMs;
+                final shown = dragMs ?? ms;
+                return SizedBox(
+                  height: compact ? 34 : 48,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        Text(clock(shown), style: theme.textTheme.labelMedium),
+                        Expanded(
+                          child: Slider(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            max: math.max(duration, 1).toDouble(),
+                            value: shown
+                                .clamp(0, math.max(duration, 1))
+                                .toDouble(),
+                            onChanged: duration <= 0 || starting
+                                ? null
+                                : (v) => setState(() => dragMs = v.round()),
+                            onChangeEnd: (v) => cue(v.round()),
+                            semanticFormatterCallback: (v) => clock(v.round()),
+                          ),
+                        ),
+                        Text(
+                          clock(duration),
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                IconButton(
+                  tooltip: 'Share highlight',
+                  onPressed: () => mark(position.value),
+                  icon: const Icon(Icons.thumb_up_outlined),
+                ),
+                skip(false),
+                StreamBuilder(
+                  stream: s.audio.playingState,
+                  builder: (_, snap) => SizedBox.square(
+                    dimension: size,
+                    child: Material(
+                      color: theme.colorScheme.primary,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        color: theme.colorScheme.onPrimary,
+                        padding: EdgeInsets.zero,
+                        onPressed: starting
+                            ? null
+                            : () async {
+                                if (!s.current) return;
+                                if (s.playing) {
+                                  await s.audio.pause();
+                                } else {
+                                  await play(pendingMs);
+                                }
+                              },
+                        tooltip: s.playing ? 'Pause' : 'Play',
+                        iconSize: compact ? 34 : 46,
+                        icon: Icon(
+                          s.playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                skip(true),
+                IconButton(
+                  tooltip: 'Add note',
+                  onPressed: () => write(position.value),
+                  icon: const Icon(Icons.add_comment_outlined),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).height;
+    final panel = math.max(math.min(screen, 360.0), screen * height);
+    final compact = panel < 520 || MediaQuery.sizeOf(context).width < 320;
     return SizedBox(
-      height: math.max(math.min(screen, 290.0), screen * height),
+      height: panel,
       child: ScaffoldMessenger(
         child: Scaffold(
           body: SafeArea(
@@ -576,7 +807,7 @@ class _ReaderState extends State<_Reader> {
                     ),
                   ),
                 ),
-                if (s.episode != null)
+                if (s.episode != null && !compact)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     child: Text(
@@ -640,15 +871,7 @@ class _ReaderState extends State<_Reader> {
                     const CloseButton(),
                   ],
                 ),
-                if (!notesView && !follow && moving == null)
-                  TextButton.icon(
-                    onPressed: () {
-                      setState(() => follow = true);
-                      jump();
-                    },
-                    icon: const Icon(Icons.my_location),
-                    label: const Text('Follow playback'),
-                  ),
+                if (!notesView && index != null) navigation(index!),
                 if (loading) const LinearProgressIndicator(),
                 if (!notesView && transcriptError != null)
                   Text(transcriptError!),
@@ -660,13 +883,18 @@ class _ReaderState extends State<_Reader> {
                       ? const SizedBox.shrink()
                       : NotificationListener<ScrollUpdateNotification>(
                           onNotification: (n) {
-                            if (follow && n.dragDetails != null) {
-                              setState(() => follow = false);
+                            if ((follow || selectedPassage != null) &&
+                                n.dragDetails != null) {
+                              setState(() {
+                                follow = false;
+                                selectedPassage = null;
+                              });
                             }
                             return false;
                           },
                           child: ScrollablePositionedList.builder(
                             itemScrollController: scroll,
+                            itemPositionsListener: visible,
                             initialScrollIndex: initial.clamp(0, rows.length),
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 80),
                             itemCount: rows.length + 1,
@@ -674,42 +902,7 @@ class _ReaderState extends State<_Reader> {
                           ),
                         ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      tooltip: 'Share highlight',
-                      onPressed: () => mark(s.position),
-                      icon: const Icon(Icons.thumb_up_outlined),
-                    ),
-                    StreamBuilder(
-                      stream: s.audio.playingState,
-                      builder: (_, snap) => IconButton.filled(
-                        onPressed: starting
-                            ? null
-                            : () async {
-                                if (!s.current) return;
-                                if (s.playing) {
-                                  await s.audio.pause();
-                                } else {
-                                  await play();
-                                }
-                              },
-                        tooltip: s.playing ? 'Pause' : 'Play',
-                        icon: Icon(s.playing ? Icons.pause : Icons.play_arrow),
-                      ),
-                    ),
-                    ValueListenableBuilder<int>(
-                      valueListenable: position,
-                      builder: (_, ms, child) => Text(clock(ms)),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => write(s.position),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Note'),
-                    ),
-                  ],
-                ),
+                transport(compact),
               ],
             ),
           ),
