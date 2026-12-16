@@ -10,9 +10,14 @@ import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import '../services/audio/audio_player_service.dart';
 import '../services/audio/native_audio_player_service.dart';
 import '../services/global_services.dart';
+import 'package:provider/provider.dart';
+import '../entities/pinepods_episode.dart';
+import 'library.dart';
+import 'counts.dart';
 import 'api.dart';
 import 'note_input.dart';
 
+part 'entry.dart';
 part 'editor.dart';
 part 'reader.dart';
 
@@ -62,27 +67,55 @@ class AsidePlayer extends StatefulWidget {
 }
 
 class _Session extends ChangeNotifier {
-  _Session(this.api, this.audio);
+  _Session(this.api, this.audio, {this.episode});
+  final PinepodsEpisode? episode;
   final AsideApi api;
   final AudioPlayerService audio;
   Json? profile;
   Rows markers = [];
   final ended = Completer<void>();
-  bool get current =>
-      !ended.isCompleted &&
-      GlobalServices.pinepodsAudioService?.currentEpisodeId == api.id;
-  int get position =>
-      audio.playPosition?.valueOrNull?.position.inMilliseconds ?? 0;
-  bool get playing => audio.playingState?.valueOrNull == AudioState.playing;
+  bool get loaded {
+    final service = GlobalServices.pinepodsAudioService;
+    return service?.currentEpisodeId == api.id &&
+        service?.isYoutube == false &&
+        audio.nowPlaying != null;
+  }
+
+  // A reader opened from a card belongs to that episode, independently of
+  // what the mini player is playing. Only explicit playback changes tracks.
+  bool get current => !ended.isCompleted && (episode != null || loaded);
+  int get position => loaded
+      ? audio.playPosition?.valueOrNull?.position.inMilliseconds ?? 0
+      : (episode?.listenDuration ?? 0) * 1000;
+  bool get audioPlaying =>
+      audio.playingState?.valueOrNull == AudioState.playing;
+  bool get playing => loaded && audioPlaying;
+
   Future<void> refresh() async {
+    if (episode != null) return;
     final result = await api.request('${api.player}/markers');
     if (!current) return;
     markers = (result as List).cast<Json>();
     notifyListeners();
   }
 
-  Future<void> seek(int ms) async {
+  Future<void> start([int? ms]) async {
     if (!current) return;
+    if (!loaded) {
+      final service = GlobalServices.pinepodsAudioService;
+      if (service == null || episode == null) {
+        throw const AsideError('Player unavailable.');
+      }
+      await service.playPinepodsEpisode(
+        pinepodsEpisode: episode!,
+        startAt: ms == null ? null : ms / 1000,
+      );
+      return;
+    }
+    if (ms == null) {
+      await audio.play();
+      return;
+    }
     final player = audio;
     if (player is NativeAudioPlayerService) {
       await player.seekMilliseconds(ms);
@@ -109,7 +142,8 @@ class _Session extends ChangeNotifier {
 
   Future<bool> compose(BuildContext context, int ms, {Json? root}) async {
     if (!current) return false;
-    final resume = playing;
+    final resume = audioPlaying;
+    final previous = audio.nowPlaying;
     if (resume) await audio.pause();
     try {
       profile = await api.request(api.player);
@@ -123,6 +157,7 @@ class _Session extends ChangeNotifier {
         builder: (_) => _Editor(session: this, ms: ms, root: root),
       );
       if (posted == true && current) {
+        if (context.mounted) context.read<NoteCounts?>()?.refresh();
         if (context.mounted) {
           notify(
             context,
@@ -135,7 +170,12 @@ class _Session extends ChangeNotifier {
     } catch (e) {
       if (context.mounted) notify(context, problem(e));
     } finally {
-      if (resume && current && !playing) await audio.play();
+      if (resume &&
+          current &&
+          !audioPlaying &&
+          identical(previous, audio.nowPlaying)) {
+        await audio.play();
+      }
     }
     return false;
   }

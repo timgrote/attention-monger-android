@@ -1,4 +1,5 @@
 // lib/ui/pinepods/episode_details.dart
+import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -819,6 +820,7 @@ class _PinepodsEpisodeDetailsState extends State<PinepodsEpisodeDetails> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _buildPlayButton(accent),
+                          EpisodeReadingActions(episode: _episode!),
                           const SizedBox(height: 12),
                           _buildActionStrip(theme, accent),
                           if (_people.isNotEmpty || _canAddPeople) ...[

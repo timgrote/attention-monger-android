@@ -1,6 +1,9 @@
+import 'package:pinepods_mobile/aside/player.dart';
 import 'package:flutter/material.dart';
 import '../entities/pinepods_episode.dart';
 import '../services/pinepods/pinepods_service.dart';
+import 'package:provider/provider.dart';
+import 'counts.dart';
 import 'library.dart';
 import 'api.dart';
 
@@ -26,6 +29,7 @@ class _LibraryState extends State<CleanLibrary> {
   String? filter;
   int? playing;
   Future<void> refresh() async {
+    context.read<NoteCounts?>()?.refresh();
     setState(() {
       filter = null;
       _items = cleanLibrary(widget.api, widget.userId);
@@ -107,15 +111,18 @@ class _LibraryState extends State<CleanLibrary> {
                           horizontal: 18,
                           vertical: 8,
                         ),
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.network(
-                            ep.episodeArtwork,
-                            width: 52,
-                            height: 52,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, a, b) =>
-                                const Icon(Icons.podcasts, size: 42),
+                        leading: NoteCover(
+                          episode: ep,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(
+                              ep.episodeArtwork,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, a, b) =>
+                                  const Icon(Icons.podcasts, size: 42),
+                            ),
                           ),
                         ),
                         title: Text(

@@ -93,7 +93,7 @@ class _EditorState extends State<_Editor> {
       throw const AsideError('Allow microphone access to record a note.');
     }
     if (!mounted || !session.current) return;
-    if (session.playing) await session.audio.pause();
+    if (session.audioPlaying) await session.audio.pause();
     final directory = await getTemporaryDirectory();
     final capture = File('${directory.path}/aside-${ids.v4()}.m4a');
     try {

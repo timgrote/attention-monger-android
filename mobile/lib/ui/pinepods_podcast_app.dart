@@ -88,6 +88,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:pinepods_mobile/services/auto_download/download_cleanup_service.dart';
 import 'package:pinepods_mobile/services/global_services.dart';
+import 'package:pinepods_mobile/aside/counts.dart';
 import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
 
 var theme = Themes.lightTheme().themeData;
@@ -300,6 +301,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<NoteCounts>(create: (_) => NoteCounts(widget.settingsBloc!.settings)),
         Provider<SearchBloc>(
           create: (_) => SearchBloc(podcastService: widget.podcastService!),
           dispose: (_, value) => value.dispose(),

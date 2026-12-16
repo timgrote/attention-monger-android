@@ -1,4 +1,5 @@
 // lib/ui/widgets/pinepods_episode_card.dart
+import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -257,7 +258,7 @@ class _PinepodsEpisodeCardState extends State<PinepodsEpisodeCard> {
               child: Row(
                 children: [
                   if (widget.leading != null) widget.leading!,
-                  _artwork(accent),
+                  NoteCover(episode: widget.episode, child: _artwork(accent)),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

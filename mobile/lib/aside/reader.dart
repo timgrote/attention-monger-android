@@ -1,9 +1,10 @@
 part of 'player.dart';
 
 class _Reader extends StatefulWidget {
-  const _Reader({required this.session, this.marker});
+  const _Reader({required this.session, this.marker, this.showNotes = false});
   final _Session session;
   final Json? marker;
+  final bool showNotes;
   @override
   State<_Reader> createState() => _ReaderState();
 }
@@ -16,7 +17,13 @@ class _ReaderState extends State<_Reader> {
   final position = ValueNotifier(0);
   final voice = clips.AudioPlayer();
   StreamSubscription? updates, playback;
-  Rows rows = [];
+  Rows rows = [], notes = [];
+  late bool notesView = widget.showNotes;
+  bool starting = false;
+  bool reloadPending = false;
+  final noteScroll = ScrollController();
+  String? transcriptError;
+
   PassageIndex? index;
   Json? moving;
   int initial = 0;
@@ -38,7 +45,7 @@ class _ReaderState extends State<_Reader> {
     follow = widget.marker == null;
     position.value = s.position;
     updates = s.audio.playPosition?.listen((event) {
-      if (!mounted || !s.current) return;
+      if (!mounted || !s.current || !s.loaded) return;
       final ms = event.position.inMilliseconds;
       final changed = passageAt(rows, position.value) != passageAt(rows, ms);
       position.value = ms;
@@ -55,13 +62,14 @@ class _ReaderState extends State<_Reader> {
     updates?.cancel();
     playback?.cancel();
     voice.dispose();
+    noteScroll.dispose();
     position.dispose();
     super.dispose();
   }
 
   void jump() {
     final target = passageAt(rows, position.value);
-    if (target >= 0 && scroll.isAttached) {
+    if (!notesView && target >= 0 && scroll.isAttached) {
       scroll.scrollTo(
         index: target,
         alignment: .24,
@@ -71,19 +79,32 @@ class _ReaderState extends State<_Reader> {
   }
 
   Future<void> load({int? reveal}) async {
-    if (loading || !s.current) return;
+    if (!s.current) return;
+    if (loading) {
+      reloadPending = true;
+      return;
+    }
     setState(() {
       loading = true;
       error = null;
     });
     try {
       s.profile ??= await api.request(api.player);
-      final result = await Future.wait<dynamic>([
-        api.request(api.highlights),
-        api.notes(s.profile!['episode']),
-      ]);
+      final comments = await api.notes(s.profile!['episode']);
       if (!mounted) return;
-      final Json data = result.first;
+      setState(() {
+        notes = comments;
+        transcriptError = null;
+      });
+      Json data;
+      try {
+        data = await api.request(api.highlights);
+      } catch (e) {
+        if (!mounted) return;
+        transcriptError = problem(e);
+        data = {'items': <Json>[], 'sentences': <Json>[]};
+      }
+      if (!mounted) return;
       final Rows marks = (data['items'] as List).cast<Json>();
       rows = (data['sentences'] as List).cast<Json>();
       final marker = widget.marker;
@@ -99,8 +120,8 @@ class _ReaderState extends State<_Reader> {
       if (reveal != null || index == null && marker != null) {
         expanded.add(target);
       }
-      index = PassageIndex(rows, result.last, marks);
-      if (reveal != null) {
+      index = PassageIndex(rows, notes, marks);
+      if (reveal != null && !notesView) {
         follow = false;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && scroll.isAttached) {
@@ -114,7 +135,13 @@ class _ReaderState extends State<_Reader> {
     } catch (e) {
       error = problem(e);
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+        if (reloadPending) {
+          reloadPending = false;
+          unawaited(load());
+        }
+      }
     }
   }
 
@@ -153,6 +180,9 @@ class _ReaderState extends State<_Reader> {
         method: patch == null ? 'DELETE' : 'PATCH',
         body: patch,
       );
+      if (mounted && path.startsWith("notes/")) {
+        context.read<NoteCounts?>()?.refresh();
+      }
       await s.refresh();
       if (mounted) await load();
     } catch (e) {
@@ -170,10 +200,90 @@ class _ReaderState extends State<_Reader> {
       );
       return;
     }
-    await voice.stop();
-    if (!mounted) return;
-    setState(() => follow = true);
-    await s.seek(math.max(0, ms - 250));
+    await play(math.max(0, ms - 250));
+  }
+
+  Future<void> play([int? ms]) async {
+    if (starting || !s.current) return;
+    setState(() {
+      starting = true;
+      follow = true;
+    });
+    try {
+      await voice.stop();
+      if (mounted) await s.start(ms);
+      if (mounted && !notesView) jump();
+    } catch (_) {
+      if (mounted) notify(context, 'Could not start this episode. Try again.');
+    } finally {
+      if (mounted) setState(() => starting = false);
+    }
+  }
+
+  void transcript([int? ms]) {
+    final i = passageAt(rows, ms ?? s.position);
+    setState(() {
+      notesView = false;
+      follow = ms == null;
+      initial = i < 0 ? (ms == null ? 0 : rows.length) : i;
+      if (ms != null) expanded.add(i);
+    });
+  }
+
+  Widget conversation() {
+    if (notes.isEmpty) {
+      if (loading || error != null) return const SizedBox.shrink();
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.forum_outlined, size: 36),
+              const SizedBox(height: 12),
+              Text(
+                'No notes yet',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              TextButton(
+                onPressed: () => write(s.position),
+                child: Text('Add a note at ${clock(s.position)}'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      controller: noteScroll,
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+      itemCount: notes.length,
+      itemBuilder: (_, i) {
+        final n = notes[i];
+        final row = passageAt(rows, n['seek_ms']);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (n['id'] == n['root'] && row >= 0)
+              ListTile(
+                contentPadding: const EdgeInsets.fromLTRB(8, 8, 2, 0),
+                title: Text(
+                  '“${rows[row]["text"]}”',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic),
+                ),
+                trailing: const Icon(Icons.subject),
+                subtitle: const Text('View in transcript'),
+                onTap: () => transcript(n['seek_ms']),
+              ),
+            note(n),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> copy(String text) async {
@@ -376,7 +486,13 @@ class _ReaderState extends State<_Reader> {
                   const Icon(Icons.lock_outline, size: 16),
                 TextButton(
                   onPressed: () => seek(n['seek_ms']),
-                  child: Text(clock(n['seek_ms'])),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.play_arrow, size: 16),
+                      Text(clock(n['seek_ms'])),
+                    ],
+                  ),
                 ),
                 if (text.isNotEmpty)
                   IconButton(
@@ -436,7 +552,7 @@ class _ReaderState extends State<_Reader> {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context).height;
     return SizedBox(
-      height: screen * height,
+      height: math.max(math.min(screen, 290.0), screen * height),
       child: ScaffoldMessenger(
         child: Scaffold(
           body: SafeArea(
@@ -460,40 +576,87 @@ class _ReaderState extends State<_Reader> {
                     ),
                   ),
                 ),
+                if (s.episode != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Text(
+                      s.episode!.episodeTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
                 Row(
                   children: [
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        moving != null ? 'Tap a new passage' : 'Transcript',
-                        style: Theme.of(context).textTheme.titleLarge,
+                    const SizedBox(width: 8),
+                    if (moving == null) ...[
+                      Expanded(
+                        child: SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          style: SegmentedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          ),
+                          segments: [
+                            ButtonSegment(
+                              value: true,
+                              label: Text(
+                                notes.isEmpty
+                                    ? 'Notes'
+                                    : 'Notes · ${notes.length}',
+                              ),
+                            ),
+                            const ButtonSegment(
+                              value: false,
+                              label: Text('Transcript'),
+                            ),
+                          ],
+                          selected: {notesView},
+                          onSelectionChanged: (v) {
+                            if (v.first) {
+                              setState(() => notesView = true);
+                            } else {
+                              transcript();
+                            }
+                          },
+                        ),
                       ),
-                    ),
+                    ] else
+                      const Expanded(child: Text('Tap a new passage')),
                     if (moving != null)
                       TextButton(
                         onPressed: () => setState(() => moving = null),
                         child: const Text('Cancel'),
-                      )
-                    else if (!follow)
-                      TextButton(
-                        onPressed: () {
-                          setState(() => follow = true);
-                          jump();
-                        },
-                        child: const Text('Follow'),
                       ),
                     IconButton(
                       tooltip: 'Refresh',
-                      onPressed: loading ? null : () => load(),
+                      onPressed: loading
+                          ? null
+                          : () {
+                              context.read<NoteCounts?>()?.refresh();
+                              load();
+                            },
                       icon: const Icon(Icons.refresh),
                     ),
                     const CloseButton(),
                   ],
                 ),
+                if (!notesView && !follow && moving == null)
+                  TextButton.icon(
+                    onPressed: () {
+                      setState(() => follow = true);
+                      jump();
+                    },
+                    icon: const Icon(Icons.my_location),
+                    label: const Text('Follow playback'),
+                  ),
                 if (loading) const LinearProgressIndicator(),
+                if (!notesView && transcriptError != null)
+                  Text(transcriptError!),
                 if (error != null) Text(error!),
                 Expanded(
-                  child: index == null
+                  child: notesView
+                      ? conversation()
+                      : index == null
                       ? const SizedBox.shrink()
                       : NotificationListener<ScrollUpdateNotification>(
                           onNotification: (n) {
@@ -522,15 +685,16 @@ class _ReaderState extends State<_Reader> {
                     StreamBuilder(
                       stream: s.audio.playingState,
                       builder: (_, snap) => IconButton.filled(
-                        onPressed: () async {
-                          if (!s.current) return;
-                          if (s.playing) {
-                            await s.audio.pause();
-                          } else {
-                            await voice.stop();
-                            if (s.current) await s.audio.play();
-                          }
-                        },
+                        onPressed: starting
+                            ? null
+                            : () async {
+                                if (!s.current) return;
+                                if (s.playing) {
+                                  await s.audio.pause();
+                                } else {
+                                  await play();
+                                }
+                              },
                         tooltip: s.playing ? 'Pause' : 'Play',
                         icon: Icon(s.playing ? Icons.pause : Icons.play_arrow),
                       ),
@@ -617,7 +781,7 @@ class _ClipState extends State<_Clip> {
         await audio.pause();
         return;
       }
-      if (reader.s.playing) await reader.s.audio.pause();
+      if (reader.s.audioPlaying) await reader.s.audio.pause();
       if (!mounted) return;
       if (!selected) {
         await audio.stop();
@@ -642,10 +806,10 @@ class _ClipState extends State<_Clip> {
           }
           file = tmp;
         }
-        if (reader.s.playing || !reader.s.current) return;
+        if (reader.s.audioPlaying || !reader.s.current) return;
         await audio.setAudioSource(clips.AudioSource.file(file!.path, tag: id));
       }
-      if (!mounted || reader.s.playing || !selected) return;
+      if (!mounted || reader.s.audioPlaying || !selected) return;
       if (audio.processingState == clips.ProcessingState.completed) {
         await audio.seek(Duration.zero);
       }

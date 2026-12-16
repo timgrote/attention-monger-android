@@ -6,6 +6,7 @@ The Flutter app uses the listener’s PinePods account on both platforms. Connec
 
 Open **Home → Clean library** and choose an episode. The list comes from server downloads with a show name ending in “ — Clean”. Listeners share this library and keep individual playback positions. The app needs network access for conversations.
 
+- Tap the speech bubble on a clean episode cover to read visible notes and replies without starting playback. The count excludes highlights. Episode details also has **Notes** and **Transcript** directly below Play or Resume. In Notes, tap a quoted passage to read it in context or the play timestamp to listen. Opening a reader leaves any other episode playing until you choose playback.
 - **Thumbs up** shares a timestamp with everyone on the server. Open a marker to see it in context. Use the pen on your highlight to choose sentence or paragraph, move the highlight, or delete it.
 - **Note** pauses playback. The keyboard opens for typing or keyboard dictation. Choose **Record audio** to attach a voice note and have Aside transcribe it after posting. Recordings use mono AAC in M4A and upload in 2 MiB parts, up to 256 MiB. A draft stays on the current screen until sent or discarded. Keep the app open during recording and upload.
 - New accounts default to Public. Choose Private for a personal note. Save the audience and automatic posting preference under **Note defaults**. Replies inherit the thread’s audience. Public means signed-in listeners on this server.

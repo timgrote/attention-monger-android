@@ -1,4 +1,5 @@
 // lib/ui/pinepods/home.dart
+import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'package:pinepods_mobile/aside/clean_library.dart';
 import 'package:pinepods_mobile/ui/podcast/now_playing.dart' show showNowPlaying;
@@ -1067,11 +1068,15 @@ class _PinepodsHomeState extends State<PinepodsHome> {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              LazyNetworkImage(
-                imageUrl: episode.episodeArtwork,
-                width: 96,
-                height: 96,
-                borderRadius: BorderRadius.circular(14),
+              NoteCover(
+                episode: episode.toPinepodsEpisode(),
+                large: true,
+                child: LazyNetworkImage(
+                  imageUrl: episode.episodeArtwork,
+                  width: 96,
+                  height: 96,
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
