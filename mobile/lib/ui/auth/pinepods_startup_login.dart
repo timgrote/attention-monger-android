@@ -36,6 +36,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
   bool _isLoading = false;
   bool _showMfaField = false;
   bool _isLoadingOidc = false;
+  bool _showPasswordLogin = false;
   String _errorMessage = '';
   String? _tempServerUrl;
   String? _tempUsername;
@@ -526,7 +527,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         const SizedBox(height: 32),
 
                         if (_oidcProviders.isNotEmpty && !_showMfaField) ...[
-                          if (_errorMessage.isNotEmpty && _serverController.text.trim() == defaultServer)
+                          if (_errorMessage.isNotEmpty && !_showPasswordLogin && _serverController.text.trim() == defaultServer)
                             Text(_errorMessage, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                           const Text('Use your invited email or passkey. For a code, choose Other ways to sign in.'),
                           const SizedBox(height: 12),
@@ -568,7 +569,17 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                           const SizedBox(height: 16),
                         ],
 
-                        if (_oidcProviders.isEmpty || _showMfaField ||
+                        if (_oidcProviders.isNotEmpty && !_showMfaField &&
+                            _serverController.text.trim() == defaultServer)
+                          TextButton(
+                            onPressed: _isLoading ? null : () => setState(() {
+                              _showPasswordLogin = !_showPasswordLogin;
+                            }),
+                            child: Text(_showPasswordLogin
+                                ? 'Hide password sign-in'
+                                : 'Use an existing username and password'),
+                          ),
+                        if (_oidcProviders.isEmpty || _showMfaField || _showPasswordLogin ||
                             _serverController.text.trim() != defaultServer) ...[
                         ExpansionTile(
                           tilePadding: EdgeInsets.zero,
