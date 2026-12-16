@@ -54,3 +54,11 @@ Open the people icon in Clean library. Share your listener tag with a club owner
 For Clean Room, choose **Sign in with email** on the startup page. Administrators use **Admin or existing password sign-in**. Complete email verification in the browser session that opened from the app. The invitation opens /join on the player host. Only the release package is associated with this path through the host’s Digital Asset Links file.
 
 For ARM64 updates, reuse the private release keystore configured in the ignored mobile/android/key.properties. From mobile run `flutter build apk --release --target-platform android-arm64 --build-number=N` with N greater than the previous release (initially 20261216). Verify the signer with apksigner before replacing the hosted APK. Keep a secure backup of both the keystore and its credentials outside the repository.
+
+### Google Play internal testing
+
+Run `./dev bundle VERSION_CODE` in the Android repository. Increase the version code for each release. The first sideloaded release used 20261216. The command builds and verifies a signed Android App Bundle and prints its signing fingerprint. It does not publish or change the APK served by Thorin.
+
+For the first Play release, use the existing release key as the Play app signing key if sideloaded installs should update in place. Confirm the Play **app signing** certificate matches the fingerprint on the player host at `/.well-known/assetlinks.json`. The upload key can be different. Keep all private keys and credentials outside version control.
+
+Use the internal testing track, add testers by Google account and share the opt-in link. Confirm installation and the /join link on a device before changing invitations. Clean Room listener approval remains separate from Play access.
