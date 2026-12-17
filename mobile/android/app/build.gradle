@@ -81,7 +81,10 @@ android {
         }
 
         release {
-            signingConfig signingConfigs.release
+            // CI signs the bundle separately, outside the job running app code.
+            if (System.getenv("CLEANROOM_UNSIGNED_BUNDLE") != "true") {
+                signingConfig signingConfigs.release
+            }
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

@@ -42,7 +42,7 @@ void main() {
 
     expect(r.isPinepods, isFalse);
     expect(r.errorMessage, isNotNull);
-    expect(r.errorMessage!.toLowerCase(), contains('does not look like a pinepods'));
+    expect(r.errorMessage!.toLowerCase(), contains('doesn’t appear to support cleanroom'));
   });
 
   test('a genuine PinePods response checks out', () async {
