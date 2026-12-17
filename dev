@@ -33,7 +33,7 @@ case "$command" in
       echo 'Configure the private upload keystore in mobile/android/key.properties first.' >&2
       exit 1
     fi
-    flutter build appbundle --release --build-number="$1"
+    flutter build appbundle --release --build-name="$(TZ=America/Denver date +%y.%m.%d)" --build-number="$1"
     bundle=build/app/outputs/bundle/release/app-release.aab
     jarsigner -verify "$bundle"
     keytool -J-Duser.language=en -printcert -jarfile "$bundle" | grep 'SHA256:'

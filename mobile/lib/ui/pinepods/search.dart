@@ -2,6 +2,7 @@
 
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:pinepods_mobile/services/pinepods/server_features.dart';
 import 'package:flutter/services.dart';
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
 import 'package:pinepods_mobile/core/html_text.dart';
@@ -19,6 +20,34 @@ import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
 import 'package:pinepods_mobile/ui/widgets/lazy_network_image.dart';
 import 'package:pinepods_mobile/ui/widgets/soft_ui.dart';
 import 'package:pinepods_mobile/l10n/L.dart';
+
+/// Shared entry point for Home, the clean library and episode search.
+class FindPodcasts extends StatelessWidget {
+  const FindPodcasts({super.key, this.query, this.compact = false});
+
+  final TextEditingController? query;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<ServerFeatures>(
+    valueListenable: ServerFeatures.current,
+    builder: (context, features, _) {
+      if (!features.search) return const SizedBox.shrink();
+      void open() {
+        final term = query?.text.trim() ?? '';
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          settings: const RouteSettings(name: 'pinepods_search'),
+          builder: (_) => PinepodsSearch(searchTerm: term.isEmpty ? null : term),
+        ));
+      }
+
+      final label = L.of(context)!.search_for_podcasts_hint;
+      const icon = Icon(Icons.search_rounded);
+      if (compact) return IconButton(tooltip: label, icon: icon, onPressed: open);
+      return TextButton.icon(onPressed: open, icon: icon, label: Text(label));
+    },
+  );
+}
 
 class PinepodsSearch extends StatefulWidget {
   final String? searchTerm;
@@ -38,7 +67,9 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
   final PinepodsService _pinepodsService = PinepodsService();
   final SearchHistoryService _searchHistoryService = SearchHistoryService();
 
-  SearchProvider _selectedProvider = SearchProvider.podcastIndex;
+  SearchProvider? _selectedProvider;
+  int _request = 0;
+  bool _hasSearched = false;
   bool _isLoading = false;
   bool _showHistory = false;
   String? _errorMessage;
@@ -57,15 +88,13 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
     _searchFocusNode = FocusNode();
     _searchController = TextEditingController();
 
+    _initializeCredentials();
     if (widget.searchTerm != null) {
       _searchController.text = widget.searchTerm!;
       _performSearch(widget.searchTerm!);
     } else {
       _loadSearchHistory();
     }
-
-    _initializeCredentials();
-    _searchController.addListener(_onSearchChanged);
   }
 
   void _initializeCredentials() {
@@ -99,7 +128,12 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
 
   void _onSearchChanged() {
     final query = _searchController.text.trim();
+    _request++;
     setState(() {
+      _isLoading = false;
+      _hasSearched = false;
+      _errorMessage = null;
+      _clearResults();
       _showHistory = query.isEmpty && _searchHistory.isNotEmpty;
     });
   }
@@ -124,42 +158,41 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
   }
 
   Future<void> _performSearch(String query) async {
-    if (query.trim().isEmpty) {
-      setState(() {
-        _clearResults();
-        _errorMessage = null;
-        _showHistory = _searchHistory.isNotEmpty;
-      });
+    final request = ++_request;
+    query = query.trim();
+    if (query.isEmpty) {
+      _onSearchChanged();
       return;
     }
 
     setState(() {
+      _hasSearched = true;
       _isLoading = true;
       _errorMessage = null;
       _showHistory = false;
     });
 
-    // Save search term to history
-    await _searchHistoryService.addPodcastSearchTerm(query);
-    await _loadSearchHistory();
-
     final provider = _selectedProvider;
     try {
+      await _searchHistoryService.addPodcastSearchTerm(query);
+      if (!mounted || request != _request) return;
+      await _loadSearchHistory();
+      if (!mounted || request != _request) return;
       if (provider == SearchProvider.youtube) {
         final channels = await _pinepodsService.searchYouTubeChannels(query);
-        if (!mounted || provider != _selectedProvider) return;
+        if (!mounted || request != _request) return;
         setState(() {
           _clearResults();
           _channelResults = channels;
           _isLoading = false;
         });
-        await _checkSubscribedChannels();
+        await _checkSubscribedChannels(request);
         return;
       }
 
       final result = await _pinepodsService.searchPodcasts(query, provider);
       final podcasts = result.getUnifiedPodcasts();
-      if (!mounted || provider != _selectedProvider) return;
+      if (!mounted || request != _request) return;
 
       setState(() {
         _clearResults();
@@ -168,9 +201,9 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
       });
 
       // Check which podcasts are already added
-      await _checkAddedPodcasts();
+      await _checkAddedPodcasts(request);
     } catch (e) {
-      if (!mounted || provider != _selectedProvider) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _errorMessage = L.of(context)!.search_failed_error(e.toString());
         _isLoading = false;
@@ -179,12 +212,12 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
     }
   }
 
-  Future<void> _checkSubscribedChannels() async {
+  Future<void> _checkSubscribedChannels(int request) async {
     final userId = Provider.of<SettingsBloc>(context, listen: false).currentSettings.pinepodsUserId;
     if (userId == null) return;
     try {
       final followed = await _pinepodsService.getFollowedFeedIds(userId);
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
       setState(() {
         _subscribedChannels.clear();
         for (final channel in _channelResults) {
@@ -219,7 +252,7 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
     if (mounted) setState(() => _channelsBusy.remove(channel.url));
   }
 
-  Future<void> _checkAddedPodcasts() async {
+  Future<void> _checkAddedPodcasts(int request) async {
     final settingsBloc = Provider.of<SettingsBloc>(context, listen: false);
     final settings = settingsBloc.currentSettings;
     final userId = settings.pinepodsUserId;
@@ -227,12 +260,14 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
     if (userId == null) return;
 
     for (final podcast in _searchResults) {
+      if (!mounted || request != _request) return;
       try {
         final exists = await _pinepodsService.checkPodcastExists(
           podcast.title,
           podcast.url,
           userId,
         );
+        if (!mounted || request != _request) return;
         if (exists) {
           setState(() {
             _addedPodcastUrls.add(podcast.url);
@@ -300,7 +335,7 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
   }
 
   Widget _buildSearchHistorySliver() {
-    if (_searchHistory.isEmpty) {
+    if (_searchHistory.isEmpty || _searchController.text.isNotEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
         child: Center(
@@ -571,11 +606,7 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
                             icon: const Icon(PhosphorIconsRegular.x, size: 18),
                             onPressed: () {
                               _searchController.clear();
-                              setState(() {
-                                _clearResults();
-                                _errorMessage = null;
-                                _showHistory = _searchHistory.isNotEmpty;
-                              });
+                              _onSearchChanged();
                               FocusScope.of(context).requestFocus(_searchFocusNode);
                               SystemChannels.textInput.invokeMethod<String>('TextInput.show');
                             },
@@ -583,6 +614,7 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
                   ),
                 ),
                 style: const TextStyle(fontSize: 16),
+                onChanged: (_) => _onSearchChanged(),
                 onSubmitted: _performSearch,
               ),
             ),
@@ -597,17 +629,23 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                   children: [
-                    for (final provider in SearchProvider.values)
+                    for (final provider in const <SearchProvider?>[
+                      null, // Automatic public podcast search
+                      SearchProvider.youtube,
+                      SearchProvider.podcastIndex,
+                      SearchProvider.itunes,
+                    ])
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: FilterPill(
-                          label: provider.name,
+                          label: provider?.name ?? L.of(context)!.podcasts,
                           icon: provider == SearchProvider.youtube ? PhosphorIconsFill.youtubeLogo : null,
                           selected: provider == _selectedProvider,
                           onTap: () {
                             if (provider == _selectedProvider) return;
                             setState(() {
                               _selectedProvider = provider;
+                              _errorMessage = null;
                               _clearResults();
                             });
                             // Re-search with the new provider if there's a current search
@@ -644,7 +682,7 @@ class _PinepodsSearchState extends State<PinepodsSearch> {
                   ? L.of(context)!.failed_to_search_youtube
                   : L.of(context)!.failed_to_search_podcasts,
             )
-          else if (!_hasResults && _searchController.text.isNotEmpty)
+          else if (!_hasResults && _hasSearched)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(

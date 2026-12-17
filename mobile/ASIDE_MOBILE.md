@@ -2,6 +2,12 @@
 
 The Flutter app uses the listener’s PinePods account on both platforms. Connect to the private network first. The sign-in screen has the server prefilled under Server settings. A different server needs the same Cleanroom API at `/aside-api/v1/` for notes and highlights.
 
+## Finding podcasts
+
+Tap **Search for new podcasts** on Home or the magnifying glass in Clean library. Leave **Podcasts** selected, type a show, host or topic and submit. The server searches Podcast Index first and tries iTunes if that directory is unavailable or returns no matches. You can still choose a specific directory or YouTube.
+
+Episode search looks inside the library. Tap **Search for new podcasts** there to search public shows with the same words. These shortcuts respect the server’s search setting.
+
 ## Listening together
 
 Open **Home → Clean library** and choose an episode. The list comes from server downloads with a show name ending in “ — Clean”. Listeners share this library and keep individual playback positions. The app needs network access for conversations.

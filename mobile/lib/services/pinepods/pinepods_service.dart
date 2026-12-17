@@ -2410,36 +2410,49 @@ class PinepodsService {
     }
   }
 
-  // Search for podcasts using PinePods search API
+  /// With no explicit directory, prefer Podcast Index and try iTunes on a
+  /// miss or upstream failure. Always keep credentials on the user's server.
   Future<PinepodsSearchResult> searchPodcasts(
-    String query,
-    SearchProvider provider,
-  ) async {
-    if (_server == null || _apiKey == null) {
-      throw Exception('Server and API key must be set');
-    }
+    String query, [
+    SearchProvider? provider,
+  ]) async {
+    if (!isAuthenticated) throw StateError('Server and API key must be set');
+    query = query.trim();
+    if (query.isEmpty) return PinepodsSearchResult();
 
-    // Route through the backend search proxy so the configured (possibly
-    // internal-only) SEARCH_API_URL is honored instead of the public default.
-    final url = Uri.parse(
-      '$_server/api/data/proxy_search?query=${Uri.encodeComponent(query)}&index=${provider.value}',
-    );
-
-    try {
-      _devLog('Making search request to: $url');
+    Future<PinepodsSearchResult> lookup(SearchProvider source) async {
+      final url = Uri.parse('$_server/api/data/proxy_search').replace(
+        queryParameters: {'query': query, 'index': source.value},
+      );
       final response = await _get(url, headers: {'Api-Key': _apiKey!});
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        // Search API response received
-        return PinepodsSearchResult.fromJson(data);
-      } else {
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw StateError('Search access denied: ${response.statusCode}');
+      }
+      if (response.statusCode != 200) {
         throw Exception('Failed to search podcasts: ${response.statusCode}');
       }
-    } catch (e) {
-      _devLog('Error searching podcasts: $e');
-      rethrow;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is! Map<String, dynamic> ||
+          (data['feeds'] is! List && data['results'] is! List)) {
+        throw const FormatException('Invalid directory response');
+      }
+      return PinepodsSearchResult.fromJson(data);
     }
+
+    if (provider != null) return lookup(provider);
+    try {
+      final first = await lookup(SearchProvider.podcastIndex);
+      if ((first.feeds?.isNotEmpty ?? false) || (first.results?.isNotEmpty ?? false)) {
+        return first;
+      }
+    } on StateError {
+      rethrow;
+    } on Exception {
+      // The alternate directory may still be available behind the proxy.
+    } on TypeError {
+      // A directory record did not match the expected schema.
+    }
+    return lookup(SearchProvider.itunes);
   }
 
   // Check if a podcast is already added to the server

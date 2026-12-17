@@ -5,6 +5,7 @@ import 'package:pinepods_mobile/aside/clean_library.dart';
 import 'package:pinepods_mobile/ui/podcast/now_playing.dart' show showNowPlaying;
 
 import 'package:flutter/material.dart';
+import 'package:pinepods_mobile/ui/pinepods/search.dart' show FindPodcasts;
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
 import 'package:pinepods_mobile/bloc/podcast/audio_bloc.dart';
 import 'package:pinepods_mobile/bloc/ui/pager_bloc.dart';
@@ -929,7 +930,8 @@ class _PinepodsHomeState extends State<PinepodsHome> {
                     },
                   ),
                 ),
-                const SizedBox(height: 16),
+                const FindPodcasts(),
+                const SizedBox(height: 8),
                 // Stats Overview Section
                 _buildStatsSection(),
                 if (_homeData!.weeklyStats.hasActivity) ...[

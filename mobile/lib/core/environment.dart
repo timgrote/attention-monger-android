@@ -32,8 +32,14 @@ class Environment {
   static const _applicationName = 'Pinepods'; // i18n-ignore
   static const _applicationUrl =
       'https://github.com/madeofpendletonwool/pinepods';
-  static const _projectVersion = '0.9.2';
-  static const _build = '20252816';
+  static const _projectVersion = String.fromEnvironment(
+    'FLUTTER_BUILD_NAME',
+    defaultValue: '26.12.17',
+  );
+  static const _build = String.fromEnvironment(
+    'FLUTTER_BUILD_NUMBER',
+    defaultValue: '97533451',
+  );
 
   static var _agentString = userAgentAppString;
 

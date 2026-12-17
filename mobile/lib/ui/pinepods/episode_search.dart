@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:pinepods_mobile/ui/pinepods/search.dart' show FindPodcasts;
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
 import 'package:pinepods_mobile/entities/home_data.dart';
 import 'package:pinepods_mobile/entities/pinepods_episode.dart';
@@ -1040,6 +1041,7 @@ class _EpisodeSearchPageState extends State<EpisodeSearchPage> with TickerProvid
         child: Column(
           children: [
             _buildSearchBar(),
+            FindPodcasts(query: _searchController),
             if (_selectedCategories.isNotEmpty) _buildActiveCategories(),
             if (showFilterBar)
               _buildStatusFilterChips()

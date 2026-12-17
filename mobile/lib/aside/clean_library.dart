@@ -1,6 +1,7 @@
 import 'clubs.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'package:flutter/material.dart';
+import 'package:pinepods_mobile/ui/pinepods/search.dart' show FindPodcasts;
 import '../entities/pinepods_episode.dart';
 import '../services/pinepods/pinepods_service.dart';
 import 'package:provider/provider.dart';
@@ -47,6 +48,7 @@ class _LibraryState extends State<CleanLibrary> {
     appBar: AppBar(
       title: const Text('Clean library'),
       actions: [
+        const FindPodcasts(compact: true),
         IconButton(
           icon: const Icon(Icons.groups_outlined),
           tooltip: 'Podcast clubs',

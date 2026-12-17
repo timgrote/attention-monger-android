@@ -9,6 +9,7 @@ import 'package:pinepods_mobile/services/pinepods/oidc_service.dart';
 import 'package:pinepods_mobile/services/auth_notifier.dart';
 import 'package:pinepods_mobile/ui/widgets/certificate_import_section.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:math';
 import 'dart:async';
 import 'package:pinepods_mobile/ui/icons/phosphor_icons.dart';
@@ -771,6 +772,13 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         const SizedBox(height: 16),
 
                         ],
+                        TextButton(
+                          onPressed: () => launchUrl(
+                            Uri.parse('$defaultServer/privacy.html'),
+                            mode: LaunchMode.externalApplication,
+                          ),
+                          child: const Text('Privacy and account deletion'),
+                        ),
                         // Loading indicator for OIDC discovery
                         if (_isLoadingOidc) ...[
                           const SizedBox(
