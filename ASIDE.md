@@ -57,6 +57,16 @@ For ARM64 updates, reuse the private release keystore configured in the ignored 
 
 ### Google Play internal testing
 
+Open [Deploy Cleanroom](https://github.com/timgrote/attention-monger-android/actions/workflows/cleanroom-play.yml), select **Run workflow** on **main**, and confirm. Leave **Validate without releasing to testers** unchecked to publish. Check it to upload and validate a temporary Google Play edit and discard it. Local builds and pushes do not publish. The workflow only targets internal testing. It never changes tester memberships.
+
+The build job runs the release script tests, Flutter analysis and mobile tests before building an unsigned Android App Bundle. The version code is Unix time in seconds minus 1700000000, assigned after tests. Use a fresh workflow run after a version conflict. Keep manual version codes above the last release and below the next automated code. The second job signs the bundle on a clean runner, checks the signing fingerprint, and verifies the version and SHA-256 returned by Play before committing the edit. If a commit times out, check Play Console before retrying.
+
+**Deployment setup.** The `play-internal` GitHub environment allows the main branch only. It needs two secrets, `PLAY_UPLOAD_KEY_B64` (base64 of the private upload keystore) and `PLAY_UPLOAD_PASSWORD` (shared key and store password). Set environment variables `PLAY_UPLOAD_ALIAS` and `PLAY_UPLOAD_SHA256` (uppercase colon-separated fingerprint from Play Console’s upload certificate). The upload certificate must match Play Console, even when the app signing key is different.
+
+Set `PLAY_IDENTITY_PROVIDER` to the full Google workload identity provider resource name and `PLAY_SERVICE_ACCOUNT` to its service account email. Allow only this repository ID and owner ID, this workflow on main, workflow_dispatch events and the play-internal environment. Grant the service account access to Cleanroom’s testing releases in Play Console. Keep credentials and signing files out of source control, artifacts and logs.
+
+**Manual builds.**
+
 Run `./dev bundle VERSION_CODE` in the Android repository. Increase the version code for each release. The first sideloaded release used 20261216. The command builds and verifies a signed Android App Bundle and prints its signing fingerprint. It does not publish or change the APK served by Thorin.
 
 Internal release 20261218 uses the original Android signing key. Use higher codes for subsequent builds across Play and sideloaded releases. Confirm the Play **app signing** certificate matches the fingerprint on the player host at `/.well-known/assetlinks.json`. The upload key can be different. Keep all private keys and credentials outside version control.
