@@ -664,7 +664,7 @@ class CarPlayService {
       title: clean ? 'Clean library' : L.current.downloads,
       systemIcon: 'arrow.down.circle.fill',
       emptyViewTitleVariants: [clean ? 'No clean episodes' : 'No Downloads'],
-      emptyViewSubtitleVariants: [clean ? 'Sign in to Aside on your phone' : 'Downloaded episodes appear here'],
+      emptyViewSubtitleVariants: [clean ? 'Sign in to Cleanroom on your phone' : 'Downloaded episodes appear here'],
     );
 
     FlutterCarplay.push(template: template, animated: true);

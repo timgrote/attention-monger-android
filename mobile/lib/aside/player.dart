@@ -52,7 +52,7 @@ void notify(BuildContext context, String text) {
 }
 
 String problem(Object e) =>
-    e is AsideError ? e.message : 'Could not reach Aside. Please retry.';
+    e is AsideError ? e.message : 'Could not reach Cleanroom. Please retry.';
 
 class AsidePlayer extends StatefulWidget {
   const AsidePlayer({

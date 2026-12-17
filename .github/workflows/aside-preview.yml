@@ -1,4 +1,4 @@
-name: Aside Android preview
+name: Cleanroom Android preview
 
 on:
   workflow_dispatch:

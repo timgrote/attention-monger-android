@@ -1,6 +1,6 @@
-# Aside mobile preview
+# Cleanroom mobile preview
 
-The Flutter app uses the listener’s PinePods account on both platforms. Connect to the private network first. The sign-in screen has the server prefilled under Server settings. A different server needs the same Aside API at `/aside-api/v1/` for notes and highlights.
+The Flutter app uses the listener’s PinePods account on both platforms. Connect to the private network first. The sign-in screen has the server prefilled under Server settings. A different server needs the same Cleanroom API at `/aside-api/v1/` for notes and highlights.
 
 ## Listening together
 
@@ -8,7 +8,7 @@ Open **Home → Clean library** and choose an episode. The list comes from serve
 
 - Tap the speech bubble on a clean episode cover to read visible notes and replies without starting playback. The count excludes highlights. Episode details also has **Notes** and **Transcript** directly below Play or Resume. In Notes, tap a quoted passage to read it in context or the play timestamp to listen. Opening a reader leaves any other episode playing until you choose playback.
 - **Thumbs up** shares a timestamp with everyone on the server. Open a marker to see it in context. Use the pen on your highlight to choose sentence or paragraph, move the highlight, or delete it.
-- **Note** pauses playback. The keyboard opens for typing or keyboard dictation. Choose **Record audio** to attach a voice note and have Aside transcribe it after posting. Recordings use mono AAC in M4A and upload in 2 MiB parts, up to 256 MiB. A draft stays on the current screen until sent or discarded. Keep the app open during recording and upload.
+- **Note** pauses playback. The keyboard opens for typing or keyboard dictation. Choose **Record audio** to attach a voice note and have Cleanroom transcribe it after posting. Recordings use mono AAC in M4A and upload in 2 MiB parts, up to 256 MiB. A draft stays on the current screen until sent or discarded. Keep the app open during recording and upload.
 - New accounts default to Public. Choose Private for a personal note. Save the audience and automatic posting preference under **Note defaults**. Replies inherit the thread’s audience. Public means signed-in listeners on this server.
 - Tap any timeline marker to preview a conversation or highlight while playback continues. A numbered stack groups nearby entries on the timeline. Choose an entry to open it in the transcript. Use the left and right arrows above the transcript to browse marked passages without seeking. Each passage is visited once, even if it has several notes. Tap a timestamp to listen or Follow to return to the current audio.
 - **Transcript** follows playback until you scroll. Tap Follow to return. Tap a word to play with a quarter-second lead-in, or hold it for note, highlight and copy actions. Tap the note count for inline conversation. Drag the handle to resize. Refresh for new replies. Older web recordings may need their text transcript if the device cannot decode their format.
@@ -23,6 +23,6 @@ flutter test test/aside_test.dart test/services/audio test/services/carplay test
 flutter build apk --debug --target-platform android-arm64,android-x64
 ```
 
-The Android preview installs as Aside with a separate debug package ID. On a Mac with Xcode and CocoaPods, run `flutter build ios --simulator --debug --no-codesign` or use the manual Aside iOS simulator workflow. The simulator archive cannot be installed on a phone. Resolve pods on the Mac and review the updated lockfile. For a physical iPhone, open `ios/Runner.xcworkspace`, set the development team and register the bundle identifier. Request Apple’s CarPlay audio entitlement and include it in the provisioning profile. No signing credentials are included.
+The Android preview installs as Cleanroom with a separate debug package ID. On a Mac with Xcode and CocoaPods, run `flutter build ios --simulator --debug --no-codesign` or use the manual Cleanroom iOS simulator workflow. The simulator archive cannot be installed on a phone. Resolve pods on the Mac and review the updated lockfile. For a physical iPhone, open `ios/Runner.xcworkspace`, set the development team and register the bundle identifier. Request Apple’s CarPlay audio entitlement and include it in the provisioning profile. No signing credentials are included.
 
 Android Auto exposes Clean library in its media browser. CarPlay has **More → Clean library**. Both hand playback to the existing native player. Conversation editing and recording stay on the phone. Test parked with a signed-in device and a reachable server. Check cold launch, browsing, resume, next, seek, lock screen, audio interruptions and reconnect. On iOS also verify routing after mic use. Test a recording privately before enabling automatic posts.

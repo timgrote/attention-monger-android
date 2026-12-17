@@ -908,7 +908,7 @@
       }
     }
   },
-  "server_unreachable_offline_body": "Aside can’t reach your server. You can still browse and play episodes downloaded to this device.",
+  "server_unreachable_offline_body": "Cleanroom can’t reach your server. You can still browse and play episodes downloaded to this device.",
   "on_this_device_count": "On this device ({count})",
   "@on_this_device_count": {
     "placeholders": {
@@ -935,7 +935,7 @@
   "completed": "Completed",
   "smart_playlists": "Smart Playlists",
   "recent_episodes": "Recent Episodes",
-  "welcome_to_pinepods": "Welcome to Aside",
+  "welcome_to_pinepods": "Welcome to Cleanroom",
   "home_empty_body": "Search for podcasts to follow and they'll show up here.",
   "no_completed_episodes_match_query": "No completed episodes match \"{query}\"",
   "@no_completed_episodes_match_query": {
@@ -992,7 +992,7 @@
     }
   },
   "not_connected_please_login": "Not connected to PinePods server. Please login first.",
-  "unable_to_connect_server": "Aside couldn’t connect to your server",
+  "unable_to_connect_server": "Cleanroom couldn’t connect to your server",
   "refresh": "Refresh",
   "favorites": "Favorites",
   "clear_filters": "Clear filters",
@@ -2159,7 +2159,7 @@
     }
   },
   "tls_not_trusted": "The server's TLS certificate isn't trusted. If it uses a private or self-signed certificate, import its CA under Advanced → Certificates. If the server requires a client certificate (mTLS), import that too.",
-  "not_a_pinepods_server": "This server doesn’t appear to support Aside.",
+  "not_a_pinepods_server": "This server doesn’t appear to support Cleanroom.",
   "server_too_slow": "The server took too long to respond. Check the address and your connection.",
   "invalid_server_address": "That doesn't look like a valid server address.",
   "authentication_failed_plain": "Authentication failed",
@@ -2186,7 +2186,7 @@
     }
   },
   "error_unknown": "An unknown error occurred",
-  "error_cannot_connect_long": "Aside couldn’t connect to your server. Please check your internet connection and server settings.",
+  "error_cannot_connect_long": "Cleanroom couldn’t connect to your server. Please check your internet connection and server settings.",
   "error_auth_long": "Authentication failed. Please check your login credentials.",
   "error_server_long": "The PinePods server is experiencing issues. Please try again later.",
   "error_title": "Error",

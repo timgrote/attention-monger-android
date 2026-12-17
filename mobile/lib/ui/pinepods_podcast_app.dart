@@ -344,7 +344,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         showSemanticsDebugger: false,
-        title: 'Aside', // i18n-ignore
+        title: 'Cleanroom', // i18n-ignore
         navigatorObservers: [NavigationRouteObserver()],
         localizationsDelegates: const <LocalizationsDelegate<Object>>[
           AppLocalizations.delegate,
@@ -361,7 +361,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
           // Wrap with AccessibilityTools(child: ...) to enable the accessibility checker.
           return child!;
         },
-        home: const AuthWrapper(child: PinepodsHomePage(title: 'Aside')), // i18n-ignore
+        home: const AuthWrapper(child: PinepodsHomePage(title: 'Cleanroom')), // i18n-ignore
       ),
     );
   }
@@ -1187,7 +1187,7 @@ class TitleWidget extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text(
-                        'Aside', // i18n-ignore
+                        'Cleanroom', // i18n-ignore
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, height: 1.1),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

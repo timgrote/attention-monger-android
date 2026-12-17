@@ -510,7 +510,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Aside', // i18n-ignore
+                          'Cleanroom', // i18n-ignore
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -557,7 +557,7 @@ class _PinepodsStartupLoginState extends State<PinepodsStartupLogin> {
                                         child: const Icon(PhosphorIconsRegular.userCircle, size: 20),
                                       ),
                                     Flexible(child: Text(
-                                      provider.displayText == 'Continue with Clean Room'
+                                      const {'Continue with Clean Room', 'Continue with Cleanroom'}.contains(provider.displayText)
                                           ? 'Sign in with email'
                                           : provider.displayText,
                                       style: const TextStyle(fontSize: 16),

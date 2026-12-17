@@ -1,6 +1,6 @@
-# Aside Android preview
+# Cleanroom Android preview
 
-This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. Release builds use `com.github.timgrote.attentionmonger`. Debug builds install separately as **Aside** (`com.github.timgrote.attentionmonger.dev`). For an ARM64 debug APK, run the **Aside Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
+This Android preview uses PinePods' existing player and connects to a PinePods server using its URL and the listener's own account. Release builds use `com.github.timgrote.attentionmonger`. Debug builds install separately as **Cleanroom** (`com.github.timgrote.attentionmonger.dev`). For an ARM64 debug APK, run the **Cleanroom Android preview** GitHub Actions workflow and download its artifact. The original PinePods source and licensing information are included in this fork.
 
 ## Episode discussion
 
@@ -51,7 +51,7 @@ remain installed alongside the debug build.
 
 Open the people icon in Clean library. Share your listener tag with a club owner, accept an invitation or create a club and invite another existing listener. Members can read the full club history. In the episode reader, choose Just me, Everyone on this server or an accepted club when composing. Replies keep the thread audience. Server invitations are managed in the web player.
 
-For Clean Room, choose **Sign in with email** on the startup page. Administrators use **Admin or existing password sign-in**. Complete email verification in the browser session that opened from the app. The invitation opens /join on the player host. Only the release package is associated with this path through the host’s Digital Asset Links file.
+For Cleanroom, choose **Sign in with email** on the startup page. Administrators use **Admin or existing password sign-in**. Complete email verification in the browser session that opened from the app. The invitation opens /join on the player host. Only the release package is associated with this path through the host’s Digital Asset Links file.
 
 For ARM64 updates, reuse the private release keystore configured in the ignored mobile/android/key.properties. From mobile run `flutter build apk --release --target-platform android-arm64 --build-number=N` with N greater than the previous release (initially 20261216). Verify the signer with apksigner before replacing the hosted APK. Keep a secure backup of both the keystore and its credentials outside the repository.
 
@@ -59,6 +59,6 @@ For ARM64 updates, reuse the private release keystore configured in the ignored 
 
 Run `./dev bundle VERSION_CODE` in the Android repository. Increase the version code for each release. The first sideloaded release used 20261216. The command builds and verifies a signed Android App Bundle and prints its signing fingerprint. It does not publish or change the APK served by Thorin.
 
-For the first Play release, use the existing release key as the Play app signing key if sideloaded installs should update in place. Confirm the Play **app signing** certificate matches the fingerprint on the player host at `/.well-known/assetlinks.json`. The upload key can be different. Keep all private keys and credentials outside version control.
+Internal release 20261218 uses the original Android signing key. Use higher codes for subsequent builds across Play and sideloaded releases. Confirm the Play **app signing** certificate matches the fingerprint on the player host at `/.well-known/assetlinks.json`. The upload key can be different. Keep all private keys and credentials outside version control.
 
-Use the internal testing track, add testers by Google account and share the opt-in link. Confirm installation and the /join link on a device before changing invitations. Clean Room listener approval remains separate from Play access.
+Add Google accounts to the Cleanroom internal testers list and share the opt-in link. Upload new bundles and confirm rollout on the internal track. Building locally does not trigger a rollout. Confirm installation and the /join link on a device before changing invitations. Cleanroom listener approval remains separate from Play access.

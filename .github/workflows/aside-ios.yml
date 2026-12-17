@@ -1,4 +1,4 @@
-name: Aside iOS simulator
+name: Cleanroom iOS simulator
 on:
   workflow_dispatch:
 permissions:
@@ -20,9 +20,9 @@ jobs:
       - run: flutter test test/aside_test.dart test/services/carplay
       - run: swift test --package-path ios/PlaybackSupport
       - run: flutter build ios --debug --simulator --no-codesign
-      - run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app Aside-Simulator.zip
+      - run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app Cleanroom-Simulator.zip
       - uses: actions/upload-artifact@v7
         with:
-          name: Aside-iOS-simulator
-          path: mobile/Aside-Simulator.zip
+          name: Cleanroom-iOS-simulator
+          path: mobile/Cleanroom-Simulator.zip
           if-no-files-found: error
