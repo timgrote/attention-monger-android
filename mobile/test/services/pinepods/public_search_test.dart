@@ -43,6 +43,13 @@ void main() {
     expect(calls, ['podcast_index']);
   });
 
+  test('does not repeat the server’s Apple search when both are empty', () async {
+    final api = service(http.Response('{"resultCount":0,"results":[]}', 200));
+    final result = await api.searchPodcasts(query);
+    expect(result.getUnifiedPodcasts(), isEmpty);
+    expect(calls, ['podcast_index']);
+  });
+
   for (final response in [
     http.Response('{"feeds":[]}', 200),
     http.Response('unavailable', 502),

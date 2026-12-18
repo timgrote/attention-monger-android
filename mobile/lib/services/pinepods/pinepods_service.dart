@@ -2442,7 +2442,9 @@ class PinepodsService {
     if (provider != null) return lookup(provider);
     try {
       final first = await lookup(SearchProvider.podcastIndex);
-      if ((first.feeds?.isNotEmpty ?? false) || (first.results?.isNotEmpty ?? false)) {
+      // A results array means the server already tried Apple, even if empty.
+      // Older PinePods servers return only feeds and need the local fallback.
+      if ((first.feeds?.isNotEmpty ?? false) || first.results != null) {
         return first;
       }
     } on StateError {
