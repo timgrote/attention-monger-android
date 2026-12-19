@@ -24,7 +24,7 @@ class _ReaderState extends State<_Reader> {
   bool starting = false;
   bool reloadPending = false;
   final noteScroll = ScrollController();
-  String? transcriptError;
+  String? transcriptError, transcriptRevision;
 
   PassageIndex? index;
   Json? moving;
@@ -109,6 +109,7 @@ class _ReaderState extends State<_Reader> {
       }
       if (!mounted) return;
       final Rows marks = (data['items'] as List).cast<Json>();
+      transcriptRevision = data['revision'] as String?;
       rows = (data['sentences'] as List).cast<Json>();
       final marker = widget.marker;
       final highlight = marks
@@ -302,7 +303,99 @@ class _ReaderState extends State<_Reader> {
     }
   }
 
-  Future<void> menu(int ms, String text) async {
+  Future<void> reportAd(int index) async {
+    final revision = transcriptRevision;
+    if (revision == null) {
+      notify(context, 'Refresh the transcript before reporting.');
+      return;
+    }
+    final choices = reportRange(rows, index);
+    if (choices.isEmpty) {
+      notify(context, 'Choose a shorter passage.');
+      return;
+    }
+    final int start = choices.first['start'];
+    int last = 0;
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Report an ad'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Starts at ${clock(start)}'),
+                Text(
+                  choices.first['text'],
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                const Text('Last sentence of the ad'),
+                DropdownButton<int>(
+                  isExpanded: true,
+                  value: last,
+                  items: [
+                    for (var i = 0; i < choices.length; i++)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(
+                          '${clock(choices[i]["end"])}  ${choices[i]["text"]}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (i) {
+                    if (i != null) update(() => last = i);
+                  },
+                ),
+                const Text(
+                  'The server will check this passage and remove confirmed ads for everyone.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Send report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || !s.current || send != true) return;
+    try {
+      final result = await api.request(
+        '${api.player}/ad-reports',
+        method: 'POST',
+        body: {
+          'revision': revision,
+          'start': start,
+          'end': choices[last]['end'],
+        },
+      );
+      if (mounted) {
+        notify(
+          context,
+          result['duplicate'] == true
+              ? 'Already reported'
+              : 'Ad reported for analysis',
+        );
+      }
+    } catch (e) {
+      if (mounted) notify(context, problem(e));
+    }
+  }
+
+  Future<void> menu(int ms, String text, int index) async {
     final action = await showModalBottomSheet<int>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -324,6 +417,11 @@ class _ReaderState extends State<_Reader> {
               title: const Text('Copy sentence'),
               onTap: () => Navigator.pop(ctx, 2),
             ),
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Report ad'),
+              onTap: () => Navigator.pop(ctx, 3),
+            ),
           ],
         ),
       ),
@@ -332,6 +430,7 @@ class _ReaderState extends State<_Reader> {
     if (action == 0) await write(ms);
     if (action == 1) await mark(ms);
     if (action == 2) await copy(text);
+    if (action == 3) await reportAd(index);
   }
 
   Future<void> mark(int ms) async {
@@ -379,7 +478,7 @@ class _ReaderState extends State<_Reader> {
             const Spacer(),
             IconButton(
               tooltip: 'Sentence actions',
-              onPressed: () => menu(row['start'], text),
+              onPressed: () => menu(row['start'], text, i),
               icon: const Icon(Icons.more_horiz),
             ),
           ],
@@ -396,8 +495,11 @@ class _ReaderState extends State<_Reader> {
                   GestureDetector(
                     onTap: () =>
                         seek(w < times.length ? times[w] : row['start']),
-                    onLongPress: () =>
-                        menu(w < times.length ? times[w] : row['start'], text),
+                    onLongPress: () => menu(
+                      w < times.length ? times[w] : row['start'],
+                      text,
+                      i,
+                    ),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 110),
                       decoration: BoxDecoration(

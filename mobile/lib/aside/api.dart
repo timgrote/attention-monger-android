@@ -154,3 +154,17 @@ class PassageIndex {
     }
   }
 }
+
+/// Reports must stay within a contiguous part of the displayed transcript.
+Rows reportRange(Rows rows, int index) {
+  final result = <Json>[];
+  final int start = rows[index]['start'];
+  for (final row in rows.skip(index)) {
+    if (row['end'] - start > 300000 ||
+        (result.isNotEmpty && row['start'] - result.last['end'] > 10000)) {
+      break;
+    }
+    result.add(row);
+  }
+  return result;
+}
