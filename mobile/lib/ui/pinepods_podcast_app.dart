@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 import 'package:pinepods_mobile/aside/savings.dart';
+import 'package:pinepods_mobile/aside/live.dart';
+import 'package:pinepods_mobile/aside/update.dart';
 import 'dart:async';
 
 import 'package:pinepods_mobile/ui/podcast/remote_devices_button.dart';
@@ -139,7 +141,7 @@ class PinepodsPodcastApp extends StatefulWidget {
 
     // Create and connect PinepodsAudioService for listen duration tracking
     pinepodsService = PinepodsService();
-    pinepodsAudioService = PinepodsAudioService(audioPlayerService!, pinepodsService, settingsBloc!);
+    pinepodsAudioService = PinepodsAudioService(audioPlayerService!, pinepodsService, settingsBloc!, resolveEdition: prepareEdition);
 
     // Connect the services for listen duration recording
     if (audioPlayerService is NativeAudioPlayerService) {
@@ -344,6 +346,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
         ChangeNotifierProvider<ConnectivityService>.value(value: ConnectivityService.instance),
       ],
       child: MaterialApp(
+        navigatorKey: playerNavigator,
         debugShowCheckedModeBanner: false,
         showSemanticsDebugger: false,
         title: 'Cleanroom', // i18n-ignore
@@ -361,7 +364,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
         builder: (context, child) {
           _applyLocale(context);
           // Wrap with AccessibilityTools(child: ...) to enable the accessibility checker.
-          return child!;
+          return UpdateGate(settings: widget.settingsBloc!.currentSettings, child: child!);
         },
         home: const AuthWrapper(child: PinepodsHomePage(title: 'Cleanroom')), // i18n-ignore
       ),

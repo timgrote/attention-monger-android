@@ -1,6 +1,7 @@
 // lib/services/pinepods/pinepods_audio_service.dart
 
 import 'package:pinepods_mobile/aside/library.dart';
+import 'package:pinepods_mobile/aside/live.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pinepods_mobile/entities/downloadable.dart';
@@ -97,10 +98,13 @@ class PinepodsAudioService {
   Function()? _onPauseCallback;
   Function()? _onStopCallback;
 
+  final EditionResolver? resolveEdition;
+
   PinepodsAudioService(
     this._audioPlayerService,
     this._pinepodsService,
     this._settingsBloc, {
+    this.resolveEdition,
     Function()? onPauseCallback,
     Function()? onStopCallback,
   }) : _onPauseCallback = onPauseCallback,
@@ -214,6 +218,25 @@ class PinepodsAudioService {
     _audioPlayerService.setPlaylistContext(playlistId);
     final prepWatch = Stopwatch()..start();
     try {
+      final account = _settingsBloc.currentSettings;
+      if (resolveEdition != null && !pinepodsEpisode.isYoutube && !isCleanShow(pinepodsEpisode.podcastName) &&
+          pinepodsEpisode.episodeUrl.startsWith('https://') && account.pinepodsUserId != null &&
+          (pinepodsEpisode.episodeId <= 0 ||
+           await _audioPlayerService.findDownloadedEpisode(pinepodsEpisode.episodeId) == null)) {
+        final selection = await resolveEdition!(account, pinepodsEpisode);
+        if (selection == null) return;
+        if (selection.stream != null) {
+          await _endTracking();
+          await _playUntracked(pinepodsEpisode, live: selection.stream);
+          return;
+        }
+        if (selection.clean != null && selection.clean != pinepodsEpisode.episodeId) {
+          final clean = await _pinepodsService.getEpisodeMetadata(selection.clean!, account.pinepodsUserId!);
+          if (clean == null || clean.episodeId != selection.clean) return;
+          pinepodsEpisode = PinepodsEpisode.fromJson({...clean.toJson(), 'downloaded': true});
+          startAt = null;
+        }
+      }
       // Where the episode being replaced was left.
       await _endTracking();
       // Not on the server (an unfollowed podcast's feed): nothing to track.
@@ -530,7 +553,7 @@ class PinepodsAudioService {
   /// Play an episode the server has no record of straight from its feed URL,
   /// with no position sync, history, queue or skip ranges. Clears the previous
   /// episode's tracking so its timers don't keep reporting under the old id.
-  Future<void> _playUntracked(PinepodsEpisode pinepodsEpisode) async {
+  Future<void> _playUntracked(PinepodsEpisode pinepodsEpisode, {Uri? live}) async {
     if (pinepodsEpisode.episodeUrl.isEmpty) {
       throw Exception('Episode has no audio URL');
     }
@@ -549,6 +572,7 @@ class PinepodsAudioService {
       PlayEpisodeDetails(playbackSpeed: 1.0, startSkip: 0, endSkip: 0),
       null,
     );
+    if (live != null) episode.contentUrl = live.toString();
     log.info('Playing untracked episode: ${pinepodsEpisode.episodeTitle}');
     await _audioPlayerService.playEpisode(episode: episode, resume: false, playbackSpeed: null);
     // Drop skip ranges left over from the previous episode.

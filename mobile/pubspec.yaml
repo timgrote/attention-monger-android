@@ -65,6 +65,7 @@ dependencies:
   record: ^6.1.2
   just_audio: ^0.10.5
   uuid: ^4.5.2
+  in_app_update: ^5.0.0
 dev_dependencies:
   mockito: ^5.7.0
   # mocktail needs no codegen/build_runner - preferred for new tests. mockito is
