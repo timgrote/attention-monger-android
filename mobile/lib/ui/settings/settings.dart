@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:pinepods_mobile/aside/quick.dart';
 import 'package:pinepods_mobile/bloc/podcast/podcast_bloc.dart';
 import 'package:pinepods_mobile/aside/web_link.dart';
 import 'package:pinepods_mobile/bloc/settings/settings_bloc.dart';
@@ -67,6 +68,14 @@ class _SettingsState extends State<Settings> {
         builder: (context, snapshot) {
           return ListView(
             children: [
+              if (snapshot.data?.pinepodsUserId != null && snapshot.data?.pinepodsApiKey != null &&
+                  snapshot.data?.pinepodsServer != null)
+                ListTile(
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: const Text('Notes & ad cleanup'),
+                  subtitle: const Text('Note defaults and playback preferences'),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => QuickSettings(snapshot.data!))),
+                ),
               SettingsDividerLabel(label: L.of(context)!.settings_personalisation_divider_label),
               const Divider(),
               MergeSemantics(

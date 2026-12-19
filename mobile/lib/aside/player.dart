@@ -15,6 +15,9 @@ import '../entities/pinepods_episode.dart';
 import 'library.dart';
 import 'counts.dart';
 import 'api.dart';
+import 'broom.dart';
+import 'quick.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'note_input.dart';
 import 'moments.dart';
 import '../bloc/settings/settings_bloc.dart';
@@ -216,6 +219,39 @@ class _AsidePlayerState extends State<AsidePlayer> {
     super.dispose();
   }
 
+  Future<void> sweep() async {
+    if (!session.loaded) return;
+    final ms = session.position;
+    try {
+      if (Platform.isAndroid) {
+        if (await quickChannel.invokeMethod<bool>('sweep') != true && mounted) {
+          notify(context, 'Ad reporting unavailable for this recording.');
+        }
+        return;
+      }
+      final settings = context.read<SettingsBloc>().currentSettings;
+      final prefs = await SharedPreferences.getInstance();
+      final id = quickKey(settings.pinepodsServer!, settings.pinepodsUserId!);
+      final skip = prefs.getInt('$id.skip') ?? 30;
+      if (!session.current) return;
+      if (skip > 0)
+        await session.seekLoaded(
+          math.min(
+            ms + 1000 * skip,
+            widget.duration > 0 ? widget.duration * 1000 : ms + 1000 * skip,
+          ),
+        );
+      await session.api.request(
+        '${session.api.player}/sweep',
+        method: 'POST',
+        body: {'ms': ms},
+      );
+      if (mounted) notify(context, 'Thanks for helping clean this up!');
+    } catch (_) {
+      if (mounted) notify(context, 'Could not report this ad. Please retry.');
+    }
+  }
+
   Future<void> read([Json? marker]) async {
     if (!mounted || !session.current) return;
     await showModalBottomSheet<void>(
@@ -314,6 +350,11 @@ class _AsidePlayerState extends State<AsidePlayer> {
         child: Row(
           children: [
             IconButton.filledTonal(
+              tooltip: 'Note',
+              icon: const Icon(Icons.edit_note_rounded),
+              onPressed: () => session.compose(context, session.position),
+            ),
+            IconButton.filledTonal(
               tooltip: 'Share a highlight',
               icon: const Icon(Icons.thumb_up_alt_outlined),
               onPressed: () => session.mark(context, session.position),
@@ -333,14 +374,7 @@ class _AsidePlayerState extends State<AsidePlayer> {
               ),
             ),
             const SizedBox(width: 6),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              onPressed: () => session.compose(context, session.position),
-              icon: const Icon(Icons.add),
-              label: const Text('Note'),
-            ),
+            Broom(onSweep: sweep),
           ],
         ),
       ),

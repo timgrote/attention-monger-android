@@ -51,6 +51,7 @@ class PinepodsMediaService : MediaLibraryService() {
     private var mediaSession: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main)
     private var player: ExoPlayer? = null
+    internal val quick by lazy { QuickControls(this, { player }) { applyCustomLayout() } }
     // Configurable skip intervals (ms) used by the media session's rewind /
     // fast-forward buttons in Android Auto and the notification. Kept in sync
     // with the in-app setting via setSkipIntervals().
@@ -360,6 +361,7 @@ class PinepodsMediaService : MediaLibraryService() {
         AudioPlayerPlugin.logToFlutter("INFO", TAG, "Flutter connecting - updating MediaBrowserHelper")
 
         // Create MediaBrowserHelper with method channel
+        quick.channel = methodChannel
         mediaBrowserHelper = MediaBrowserHelper(this, methodChannel)
 
         // Update the callback with the real helper
@@ -472,6 +474,7 @@ class PinepodsMediaService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        quick.reset()
         Log.d(TAG, "onDestroy called - cleaning up service")
         AudioPlayerPlugin.logToFlutter("INFO", TAG, "PinepodsMediaService onDestroy - service shutting down")
 
@@ -541,6 +544,7 @@ class PinepodsMediaService : MediaLibraryService() {
         stopPositionUpdates()
         positionUpdateRunnable = object : Runnable {
             override fun run() {
+                quick.tick()
                 applyAdSkipIfNeeded()
                 scheduleExactAdSkip()
                 sendPlaybackStateEvent()
@@ -608,6 +612,7 @@ class PinepodsMediaService : MediaLibraryService() {
                 // Start at the resume point directly: preparing first and seeking
                 // after would begin loading from 0 and then request again.
                 p.setMediaItem(mediaItem, startPosition.coerceAtLeast(0).toLong())
+                quick.attach(metadata?.get("quickToken") as? String)
                 p.prepare()
                 p.play()
 
@@ -624,6 +629,7 @@ class PinepodsMediaService : MediaLibraryService() {
     }
 
     fun play() {
+        quick.cancelCue()
         Log.d(TAG, "play")
         player?.let { p ->
             // After an error (or a stop) the player is idle and play() alone is a
@@ -636,11 +642,13 @@ class PinepodsMediaService : MediaLibraryService() {
     }
 
     fun pause() {
+        quick.cancelCue()
         Log.d(TAG, "pause")
         player?.pause()
     }
 
     fun stop() {
+        quick.reset()
         Log.d(TAG, "stop")
         player?.stop()
         player?.clearMediaItems()
@@ -648,6 +656,7 @@ class PinepodsMediaService : MediaLibraryService() {
     }
 
     fun seek(positionMs: Int) {
+        quick.cancelCue()
         Log.d(TAG, "seek to $positionMs ms")
         player?.seekTo(positionMs.toLong())
     }
@@ -697,7 +706,17 @@ class PinepodsMediaService : MediaLibraryService() {
             .setIconResId(R.drawable.ic_car_fast_forward)
             .setDisplayName("Fast forward")
             .build()
-        session.setCustomLayout(listOf(rewindButton, fastForwardButton))
+        val buttons = mutableListOf(rewindButton, fastForwardButton)
+        if (quick.active) {
+            buttons.add(0, CommandButton.Builder()
+                .setSessionCommand(SessionCommand(PinepodsLibrarySessionCallback.ACTION_NOTE, android.os.Bundle.EMPTY))
+                .setIconResId(R.drawable.ic_quick_note).setDisplayName("Quick note").build())
+            buttons.add(CommandButton.Builder()
+                .setSessionCommand(SessionCommand(PinepodsLibrarySessionCallback.ACTION_CLEAN, android.os.Bundle.EMPTY))
+                .setIconResId(if (quick.sparkle) R.drawable.ic_swept else R.drawable.ic_sweep)
+                .setDisplayName("Clean up ad").build())
+        }
+        session.setCustomLayout(buttons)
     }
 
     /**

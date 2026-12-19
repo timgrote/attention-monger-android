@@ -1,6 +1,7 @@
 // Native audio player service using platform channels instead of just_audio/audio_service
 
 import 'package:pinepods_mobile/aside/library.dart';
+import 'package:pinepods_mobile/aside/quick.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -30,6 +31,7 @@ class NativeAudioPlayerService extends AudioPlayerService {
   final log = Logger('NativeAudioPlayerService');
   final Repository repository;
   final SettingsService settingsService;
+  QuickSession? _quick;
   PinepodsAudioService? _pinepodsAudioService;
 
   var _playbackSpeed = 1.0;
@@ -198,6 +200,14 @@ class NativeAudioPlayerService extends AudioPlayerService {
 
     try {
       switch (call.method) {
+        case 'quickSave':
+        case 'quickProfile':
+        case 'quickSweep':
+          final session = _quick;
+          if (session == null || session.uid != settingsService.pinepodsUserId ||
+              session.server != settingsService.pinepodsServer || session.key != settingsService.pinepodsApiKey ||
+              session.episode != _pinepodsAudioService?.currentEpisodeId) return null;
+          return await session.handle(call);
         case 'getCurrent':
           return await _getCurrentForCar();
         case 'getQueue':
@@ -538,6 +548,13 @@ class NativeAudioPlayerService extends AudioPlayerService {
     try {
       // One call: native starts with the right speed, silence trim, boost and
       // skip intervals instead of switching a moment after audio begins.
+      _quick = null;
+      final id = _pinepodsAudioService?.currentEpisodeId;
+      if (Platform.isAndroid && id != null && isCleanShow(episode.podcast) &&
+          settingsService.pinepodsServer != null && settingsService.pinepodsApiKey != null &&
+          settingsService.pinepodsUserId != null) {
+        _quick = QuickSession(settingsService.pinepodsServer!,settingsService.pinepodsApiKey!,settingsService.pinepodsUserId!,id);
+      }
       await platform.invokeMethod('playEpisode', {
         'url': uri,
         'startPosition': _currentEpisode!.position,
@@ -549,6 +566,7 @@ class NativeAudioPlayerService extends AudioPlayerService {
         'backwardMs': settingsService.rewindInterval * 1000,
         'pauseForInterruptions': settingsService.pauseForInterruptions,
         'metadata': {
+          if (_quick != null) 'quickToken': _quick!.token,
           'title': episode.title ?? 'Unknown',
           'artist': episode.podcast ?? 'Unknown',
           'artwork': episode.imageUrl,

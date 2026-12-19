@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../entities/pinepods_episode.dart';
 import '../entities/app_settings.dart';
 import 'api.dart';
+import 'broom.dart';
 
 final playerNavigator = GlobalKey<NavigatorState>();
 
@@ -110,7 +111,12 @@ class _PreparingState extends State<_Preparing> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Preparing clean audio'),
+    title: Column(
+      children: [
+        if (error == null) const Broom(),
+        Text(error == null ? 'Sweeping out ads…' : 'Clean audio unavailable'),
+      ],
+    ),
     content: Text(
       error ??
           (data['queued'] == true

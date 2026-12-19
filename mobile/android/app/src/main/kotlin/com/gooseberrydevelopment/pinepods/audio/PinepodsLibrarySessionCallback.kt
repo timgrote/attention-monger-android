@@ -39,6 +39,15 @@ class PinepodsLibrarySessionCallback(
         Log.d(TAG, "MediaBrowserHelper updated with Flutter connectivity")
     }
 
+    private fun canControl(info: MediaSession.ControllerInfo): Boolean {
+        if (info.uid == android.os.Process.myUid() || info.uid == android.os.Process.SYSTEM_UID) return true
+        if (android.os.Build.VERSION.SDK_INT < 28) return false
+        val manager = service.getSystemService(android.media.session.MediaSessionManager::class.java)
+        return manager.isTrustedForMediaControl(
+            android.media.session.MediaSessionManager.RemoteUserInfo(info.packageName, -1, info.uid)
+        )
+    }
+
     override fun onConnect(
         session: MediaSession,
         controller: MediaSession.ControllerInfo
@@ -60,6 +69,12 @@ class PinepodsLibrarySessionCallback(
             .buildUpon()
             .add(SessionCommand(ACTION_REWIND, Bundle.EMPTY))
             .add(SessionCommand(ACTION_FAST_FORWARD, Bundle.EMPTY))
+            .apply {
+                if (canControl(controller)) {
+                    add(SessionCommand(ACTION_CLEAN, Bundle.EMPTY))
+                    if (!isCar(controller.packageName)) add(SessionCommand(ACTION_NOTE, Bundle.EMPTY))
+                }
+            }
             .build()
 
         AudioPlayerPlugin.logToFlutter("INFO", TAG, "Connection accepted for ${controller.packageName} with seek commands")
@@ -408,6 +423,14 @@ class PinepodsLibrarySessionCallback(
         Log.d(TAG, "onCustomCommand: ${customCommand.customAction}")
 
         when (customCommand.customAction) {
+            ACTION_CLEAN, ACTION_NOTE -> {
+                if (!canControl(controller)) {
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+                }
+                if (customCommand.customAction == ACTION_NOTE) service.quick.open()
+                else service.quick.sweep()
+                return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             ACTION_REWIND -> {
                 // Delegate to the session player (the ForwardingPlayer), whose
                 // seekBack() honors the configurable rewind interval.
@@ -443,6 +466,8 @@ class PinepodsLibrarySessionCallback(
 
         // Custom session commands backing the rewind / fast-forward buttons in
         // the media session custom layout (Android Auto + notification).
+        const val ACTION_NOTE = "cleanroom.QUICK_NOTE"
+        const val ACTION_CLEAN = "cleanroom.SWEEP"
         const val ACTION_REWIND = "com.gooseberrydevelopment.pinepods.REWIND"
         const val ACTION_FAST_FORWARD = "com.gooseberrydevelopment.pinepods.FAST_FORWARD"
 

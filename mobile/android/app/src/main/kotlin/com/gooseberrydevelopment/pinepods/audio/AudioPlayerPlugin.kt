@@ -121,6 +121,11 @@ class AudioPlayerPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
 
         try {
             when (call.method) {
+                "sweep" -> result.success(mediaService?.quick?.sweep())
+                "reloadCleanroom" -> {
+                    mediaService?.quick?.load()
+                    result.success(null)
+                }
                 "playEpisode" -> {
                     val url = call.argument<String>("url")
                     val startPosition = call.argument<Int>("startPosition") ?: 0
