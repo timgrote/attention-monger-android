@@ -1,4 +1,5 @@
 // lib/ui/pinepods/episode_details.dart
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -961,6 +962,7 @@ class _PinepodsEpisodeDetailsState extends State<PinepodsEpisodeDetails> {
               style: theme.textTheme.titleLarge!.copyWith(fontWeight: FontWeight.bold, height: 1.25),
             ),
             const SizedBox(height: 8),
+            if (!_episode!.isYoutube) CutTime(_episode!.episodeId),
             Text(meta, style: theme.textTheme.bodyMedium!.copyWith(color: muted)),
           ],
         ),

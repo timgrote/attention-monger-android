@@ -1,3 +1,4 @@
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'clubs.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ class _LibraryState extends State<CleanLibrary> {
   int? playing;
   Future<void> refresh() async {
     context.read<NoteCounts?>()?.refresh();
+    context.read<AdSavings?>()?.refresh();
     setState(() {
       filter = null;
       _items = cleanLibrary(widget.api, widget.userId);
@@ -93,6 +95,7 @@ class _LibraryState extends State<CleanLibrary> {
         return SafeArea(
           child: Column(
             children: [
+              const SavedTime(),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -145,12 +148,18 @@ class _LibraryState extends State<CleanLibrary> {
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        subtitle: Text(
-                          '${ep.podcastName}\n${ep.completed
-                              ? "Played"
-                              : elapsed > 0
-                              ? "Resume at ${clock(elapsed * 1000)}"
-                              : clock(ep.episodeDuration * 1000)}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${ep.podcastName}\n${ep.completed
+                                  ? "Played"
+                                  : elapsed > 0
+                                  ? "Resume at ${clock(elapsed * 1000)}"
+                                  : clock(ep.episodeDuration * 1000)}',
+                            ),
+                            CutTime(ep.episodeId),
+                          ],
                         ),
                         trailing: playing == ep.episodeId
                             ? const CircularProgressIndicator()

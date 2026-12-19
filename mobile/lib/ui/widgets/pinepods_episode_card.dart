@@ -1,4 +1,5 @@
 // lib/ui/widgets/pinepods_episode_card.dart
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -298,6 +299,7 @@ class _PinepodsEpisodeCardState extends State<PinepodsEpisodeCard> {
                               Padding(padding: const EdgeInsets.only(left: 6), child: icon),
                           ],
                         ),
+                        if (!widget.episode.isYoutube) CutTime(widget.episode.episodeId),
                         if (widget.episode.episodeId > 0)
                           LabelChips(episodeId: widget.episode.episodeId, isYoutube: widget.episode.isYoutube),
                       ],

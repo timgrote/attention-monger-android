@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'dart:async';
 
 import 'package:pinepods_mobile/ui/podcast/remote_devices_button.dart';
@@ -302,6 +303,7 @@ class PinepodsPodcastAppState extends State<PinepodsPodcastApp> {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider<AdSavings>(create: (_) => AdSavings(widget.settingsBloc!.settings)),
         ChangeNotifierProvider<NoteCounts>(create: (_) => NoteCounts(widget.settingsBloc!.settings)),
         Provider<SearchBloc>(
           create: (_) => SearchBloc(podcastService: widget.podcastService!),

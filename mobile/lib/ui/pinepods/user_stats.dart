@@ -1,5 +1,6 @@
 // lib/ui/pinepods/user_stats.dart
 
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'dart:math' as math;
 
 import 'package:extended_image/extended_image.dart';
@@ -1158,6 +1159,7 @@ class _PinepodsUserStatsState extends State<PinepodsUserStats> {
     final report = _shownReport;
     final children = <Widget>[
       _hero(),
+      const SavedTime(),
       if (_months.isNotEmpty) ...[_rewindBanner(), _periodPicker()],
       if (_period.isAll) ...[
         if (_extended != null) ..._allTime(_extended!, report),
@@ -1188,6 +1190,7 @@ class _PinepodsUserStatsState extends State<PinepodsUserStats> {
     return RefreshIndicator(
       onRefresh: () async {
         _period = const _Period.all();
+        context.read<AdSavings?>()?.refresh();
         await _load();
       },
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: children),

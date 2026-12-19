@@ -1,4 +1,5 @@
 // lib/ui/pinepods/home.dart
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'dart:async';
 import 'package:pinepods_mobile/aside/clean_library.dart';
@@ -914,7 +915,7 @@ class _PinepodsHomeState extends State<PinepodsHome> {
                   child: ListTile(
                     leading: const Icon(Icons.headphones_rounded, color: Colors.orange),
                     title: const Text('Clean library'),
-                    subtitle: const Text('Shared shows · Episodes with sponsor breaks removed'),
+                    subtitle: const SavedTime(),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       final user = context.read<SettingsBloc>().currentSettings.pinepodsUserId;
@@ -1094,6 +1095,7 @@ class _PinepodsHomeState extends State<PinepodsHome> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, height: 1.2)),
+                    if (!episode.isYoutube) CutTime(episode.episodeId),
                     const SizedBox(height: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(3),

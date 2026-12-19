@@ -8,6 +8,12 @@ Tap **Search for new podcasts** on Home or the magnifying glass in Clean library
 
 Episode search looks inside the library. Tap **Search for new podcasts** there to search public shows with the same words. These shortcuts respect the server’s search setting.
 
+## Ad time saved
+
+Home, Clean library and Stats show your estimated all-time savings. A scissors label on episode cards, episode details and Now Playing shows how much audio was removed from that episode. A ≥ marks a minimum when an older edit lacks the original closing break length. A zero means the cleaner found nothing to cut.
+
+The server credits each break once based on your listening progress. Seeking ahead can increase this estimate. Pull down in Clean library or Stats to refresh. The app also checks for updates while open and when you return.
+
 ## Listening together
 
 Open **Home → Clean library** and choose an episode. The list comes from server downloads with a show name ending in “ — Clean”. Listeners share this library and keep individual playback positions. The app needs network access for conversations.

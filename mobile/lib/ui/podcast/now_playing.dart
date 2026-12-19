@@ -5,6 +5,7 @@
 // listens only to the stream it shows, so a position tick repaints the scrub
 // bar and nothing else.
 
+import 'package:pinepods_mobile/aside/savings.dart';
 import 'dart:async';
 import 'package:pinepods_mobile/aside/player.dart';
 import 'package:pinepods_mobile/aside/library.dart';
@@ -177,6 +178,7 @@ class _PlayerSurface extends StatelessWidget {
                   GlobalServices.pinepodsService?.isAuthenticated == true && isCleanShow(episode.podcast);
               final controls = <Widget>[
                 _TitleBlock(episode: episode, accent: accent),
+                if (aside) Center(child: CutTime(episodeId)),
                 const SizedBox(height: 16),
                 if (aside)
                   Theme(
